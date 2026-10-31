@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { durationTicks, pitchToDiatonic, TPQ, type Clef, type Pitch, type Score, type ScoreItem, type ScorePart } from '../harmony/score';
 import { ScorePlayer, buildPlayable } from '../harmony/scorePlayer';
 import type { AudioEngine } from '../harmony/audio';
+import { loadRepeat, saveRepeat, onRepeatChange } from '../harmony/repeatPref';
 
 const SP = 7; // distance between staff lines
 const STAFF_H = SP * 4;
@@ -195,11 +196,20 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
   const [speed, setSpeed] = useState(1);
   const [states, setStates] = useState<PartState[]>(() => score.parts.map(() => 'on'));
   const [note, setNote] = useState('');
+  // 1곡 반복: 끝나면 처음부터 다시 (플레이어와 같은 설정을 씁니다)
+  const [repeatOne, setRepeatOne] = useState(() => loadRepeat() === 'one');
+  const repeatRef = useRef(repeatOne);
+  repeatRef.current = repeatOne;
+  useEffect(() => onRepeatChange(v => setRepeatOne(v === 'one')), []);
+  const toggleRepeatOne = () => saveRepeat(repeatOne ? 'all' : 'one');
   useEffect(() => {
     if (!engine) return;
     const p = new ScorePlayer(engine);
     p.load(playable);
-    p.onEnd = () => { setPlaying(false); setPos(0); };
+    p.onEnd = () => {
+      if (repeatRef.current) { setPos(0); void p.play(0).then(() => setPlaying(p.playing)); return; }
+      setPlaying(false); setPos(0);
+    };
     player.current = p;
     return () => { p.onEnd = null; p.stop(); player.current = null; };
   }, [engine, playable]);
@@ -356,6 +366,9 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
               <button key={v} onClick={() => setSp(v)}
                 style={{ padding: '3px 9px', borderRadius: 999, border: '1px solid ' + (speed === v ? '#2563eb' : '#ccc'), background: speed === v ? '#2563eb' : '#fff', color: speed === v ? '#fff' : '#333', fontSize: 12, cursor: 'pointer' }}>{v === 1 ? '보통' : `${v}×`}</button>
             ))}
+            <span style={{ width: 1, height: 18, background: '#ddd', margin: '0 4px' }} />
+            <button onClick={toggleRepeatOne} aria-pressed={repeatOne}
+              style={{ padding: '3px 11px', borderRadius: 999, border: '1px solid ' + (repeatOne ? '#2563eb' : '#ccc'), background: repeatOne ? '#2563eb' : '#fff', color: repeatOne ? '#fff' : '#333', fontSize: 12, cursor: 'pointer' }}>🔂 1곡 반복{repeatOne ? ' 켜짐' : ''}</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, color: '#555' }}>파트</span>

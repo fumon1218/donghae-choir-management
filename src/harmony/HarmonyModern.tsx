@@ -248,7 +248,10 @@ export default function HarmonyModern(p: ModernProps) {
         onChange={e => setDrag(Number(e.target.value) / 10)} onPointerUp={commitSeek} onKeyUp={commitSeek}
         style={{ width: '100%', accentColor: accent, height: 4 }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, color: dim, marginTop: 6 }}><span>{fmt(shownPos)}</span><span>{fmt(p.total)}</span></div>
-      <div style={{ marginTop: 8, color: dim }}><LoopBar a={p.loopA} b={p.loopB} onA={p.markA} onB={p.markB} onClear={p.clearLoop} disabled={!p.hasTrack} chip={chip} /></div>
+      <div style={{ marginTop: 8, color: dim, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <LoopBar a={p.loopA} b={p.loopB} onA={p.markA} onB={p.markB} onClear={p.clearLoop} disabled={!p.hasTrack} chip={chip} />
+        <button onClick={() => p.setRepeat(v => (v === 'one' ? 'all' : 'one'))} aria-pressed={p.repeat === 'one'} style={chip(p.repeat === 'one')}>🔂 1곡 반복</button>
+      </div>
     </div>
   );
 
@@ -348,7 +351,7 @@ export default function HarmonyModern(p: ModernProps) {
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>{lyricsBody}</div>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 28, padding: '8px 0' }}>
         <button onClick={() => p.setSpeed(p.speed >= 1.5 ? 0.8 : Math.round((p.speed + 0.1) * 10) / 10)} aria-label="속도 바꾸기" style={{ ...iconBtn(), border: `2px solid ${ink}`, borderRadius: 999, width: 46, height: 46, fontSize: 13, fontWeight: 800 }}>×{p.speed.toFixed(1)}</button>
-        <button onClick={() => p.setRepeat(v => (v === 'off' ? 'all' : v === 'all' ? 'one' : 'off'))} aria-label="반복" style={{ ...iconBtn(), color: p.repeat === 'off' ? dim : accent }}><Ico d={D.repeat} size={28} stroke /></button>
+        <button onClick={() => p.setRepeat(v => (v === 'off' ? 'all' : v === 'all' ? 'one' : 'off'))} aria-label={`반복: ${p.repeat === 'off' ? '끔' : p.repeat === 'all' ? '전체' : '한 곡'}`} style={{ ...iconBtn(), color: p.repeat === 'off' ? dim : accent, position: 'relative' }}><Ico d={D.repeat} size={28} stroke />{p.repeat === 'one' && <span style={{ position: 'absolute', fontSize: 11, fontWeight: 800 }}>1</span>}</button>
         <button onClick={() => p.setShuffle(v => !v)} aria-label="셔플" style={{ ...iconBtn(), color: p.shuffle ? accent : dim }}><Ico d={D.shuffle} size={28} stroke /></button>
       </div>
       <div style={{ padding: '0 22px 6px' }}>{seekBar}</div>

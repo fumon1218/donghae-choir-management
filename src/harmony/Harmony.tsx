@@ -2,6 +2,7 @@
 // 화면 = 목록 / 재생 / 가사 / 옵션. 앨범 아트는 기기의 사진을 골라 곡별·분류별로 지정합니다.
 
 import LoopBar from './LoopBar';
+import { loadRepeat, saveRepeat, onRepeatChange } from './repeatPref';
 import PartMixer from './PartMixer';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AudioEngine, InstrumentName } from './audio';
@@ -156,7 +157,10 @@ export default function Harmony({ engine, onExit, loadSong, onOpenScore, startWi
   const [pos, setPos] = useState(0);
   const [scrub, setScrub] = useState<number | null>(null);
   const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState<Repeat>('all');
+  const [repeat, setRepeat] = useState<Repeat>(loadRepeat);
+  // 반복 설정은 기기에 기억하고, 악보 연습 화면과 함께 씁니다
+  useEffect(() => { if (loadRepeat() !== repeat) saveRepeat(repeat); }, [repeat]);
+  useEffect(() => onRepeatChange(v => setRepeat(v)), []);
   const [speed, setSpeed] = useState(1);
   const [sound, setSound] = useState<InstrumentName | ''>('');
   const [muted, setMuted] = useState<number[]>([]);
@@ -817,6 +821,9 @@ export default function Harmony({ engine, onExit, loadSong, onOpenScore, startWi
                         style={{ width: '100%', accentColor: S.ink }} />
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>{fmt(shownPos)}</span><span>-{fmt(Math.max(0, total - shownPos))}</span></div>
                       <LoopBar a={loopA} b={loopB} onA={markA} onB={markB} onClear={clearLoop} disabled={!pl} chip={chip} />
+                      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
+                        <button onClick={() => setRepeat(r => (r === 'one' ? 'all' : 'one'))} aria-pressed={repeat === 'one'} style={chip(repeat === 'one')}>🔂 1곡 반복{repeat === 'one' ? ' 켜짐' : ''}</button>
+                      </div>
                     </div>
                   </>
                 )}

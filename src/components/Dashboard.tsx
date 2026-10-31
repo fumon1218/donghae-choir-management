@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Edit3, Save, X, Plus, Trash2, Play, Clock, MapPin, Check } from 'lucide-react';
+import { Edit3, Save, X, Plus, Trash2, Play, Clock, MapPin, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import BackupCard from './BackupCard';
 import { Member, Schedule as ScheduleType, Hymn } from '../data';
 import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
@@ -51,6 +51,8 @@ export default function Dashboard({ userRole, userData, onNavigate, onOpenPracti
   const [isEditingAd, setIsEditingAd] = useState(false);
   const [tempAdContent, setTempAdContent] = useState('');
   const [allHymns, setAllHymns] = useState<Hymn[]>([]);
+  // 월별 찬송가 카드에서 보고 있는 달 (기본값: 이번 달)
+  const [viewMonth, setViewMonth] = useState(() => new Date().getMonth() + 1);
   const [schedules, setSchedules] = useState<ScheduleType[]>([]);
   const [isManagingSchedules, setIsManagingSchedules] = useState(false);
   const [editSchedules, setEditSchedules] = useState<ScheduleType[]>([]);
@@ -163,6 +165,16 @@ export default function Dashboard({ userRole, userData, onNavigate, onOpenPracti
   const upcomingIdx = hymnRows.findIndex(r => r.d && !r.past);
   const featuredIdx = upcomingIdx >= 0 ? upcomingIdx : hymnRows.length - 1;
   const featured = featuredIdx >= 0 ? hymnRows[featuredIdx] : null;
+
+  // 카드에 표시할 달의 찬송가 (이번 주일 강조·연습 체크는 항상 이번 달 기준)
+  const isViewingCurrent = viewMonth === currentMonth;
+  const viewHymns = isViewingCurrent ? thisMonthHymns : (Array.isArray(allHymns) ? allHymns.filter(h => Number(h.month) === viewMonth) : []);
+  const viewRows = isViewingCurrent ? hymnRows : viewHymns.map(h => {
+    const d = parseHymnDate(h.date, now.getFullYear());
+    return { hymn: h, d, past: d ? d < today : false };
+  });
+  const viewFeaturedIdx = isViewingCurrent ? featuredIdx : -1;
+  const shiftMonth = (delta: number) => setViewMonth(m => ((m - 1 + delta + 12) % 12) + 1);
 
   const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const weekKey = featured?.d ? ymd(featured.d) : '';
@@ -365,14 +377,43 @@ export default function Dashboard({ userRole, userData, onNavigate, onOpenPracti
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 md:gap-6">
         {/* 월 찬송가 */}
         <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E6DFCF] p-5 md:p-6" style={{ backgroundImage: `url(${BASE}images/dash-paper.jpg)`, backgroundSize: 'cover' }}>
-          <div className="flex items-baseline justify-between mb-2">
-            <h2 className="text-lg font-bold" style={{ fontFamily: SERIF, color: NAVY }}>{currentMonth}월 찬송가</h2>
-            <span className="text-xs text-gray-500">{thisMonthHymns.length}곡</span>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => shiftMonth(-1)}
+                aria-label="이전 달"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg hover:bg-black/5 transition-colors"
+                style={{ color: NAVY }}
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <h2 className="text-lg font-bold min-w-[96px] text-center" style={{ fontFamily: SERIF, color: NAVY }}>{viewMonth}월 찬송가</h2>
+              <button
+                onClick={() => shiftMonth(1)}
+                aria-label="다음 달"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-lg hover:bg-black/5 transition-colors"
+                style={{ color: NAVY }}
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              {!isViewingCurrent && (
+                <button
+                  onClick={() => setViewMonth(currentMonth)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold border hover:bg-white/60 transition-colors"
+                  style={{ color: NAVY, borderColor: GOLD }}
+                >
+                  이번 달
+                </button>
+              )}
+              <span className="text-xs text-gray-500">{viewHymns.length}곡</span>
+            </div>
           </div>
-          {hymnRows.length > 0 ? (
+          {viewRows.length > 0 ? (
             <div>
-              {hymnRows.map((r, idx) => {
-                const isFeatured = idx === featuredIdx;
+              {viewRows.map((r, idx) => {
+                const isFeatured = idx === viewFeaturedIdx;
                 const linked = !!(r.hymn.book && r.hymn.num);
                 return (
                   <div
@@ -408,7 +449,7 @@ export default function Dashboard({ userRole, userData, onNavigate, onOpenPracti
           ) : (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <img src={`${BASE}images/dash-empty.png`} alt="" className="w-56 md:w-72 rounded-2xl mb-3" />
-              <p className="text-gray-500 text-sm">이번 달 찬송가 목록이 없습니다.</p>
+              <p className="text-gray-500 text-sm">{isViewingCurrent ? '이번 달' : `${viewMonth}월`} 찬송가 목록이 없습니다.</p>
             </div>
           )}
         </div>

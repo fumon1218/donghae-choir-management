@@ -1,20 +1,8 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 동해교회 찬양대
 
-# Run and deploy your AI Studio app
+찬양대원이 이번 주 찬양을 확인하고 악보를 보며 연습하는 웹앱입니다. React, Vite, Tailwind, Firebase(로그인·Firestore)로 만들었습니다.
 
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/e78b7849-07d9-4926-95da-377ae153094f
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+- `npm install`, `npm run dev` 로 실행합니다. Firebase 값은 `.env.example`을 `.env.local`로 복사해 채웁니다.
+- `npm test` 날짜 계산 시험, `npm run lint` 타입 검사, `npm run build` 빌드
+- `main`에 올리면 GitHub Pages로 자동 배포됩니다.
+- **`firestore.rules`는 자동으로 배포되지 않습니다.** 고치면 Firebase 콘솔 → Firestore → 규칙에 직접 붙여 넣어야 합니다. 같은 Firebase를 다른 앱도 쓰므로 `hub_configs` 규칙은 지우지 마세요.

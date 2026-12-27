@@ -6,6 +6,7 @@
 
 import { Bytes, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { labelYM, monthOf } from './dates';
 
 export interface HymnEntry {
   n: number;
@@ -73,15 +74,17 @@ async function loadMonthly(): Promise<void> {
   try {
     const snap = await getDoc(doc(db, 'settings', 'hymns_data'));
     const list = (snap.get('list') ?? []) as { month: number; date: string; title: string; book?: string; num?: number }[];
-    const linked = list.filter(h => h.book && h.num).sort((a, b) => a.month - b.month || (a.date ?? '').localeCompare(b.date ?? ''));
+    const linked = list.filter(h => h.book && h.num).map(h => ({ ...h, at: monthOf(h) })).sort((a, b) => a.at.y - b.at.y || a.at.m - b.at.m || (a.date ?? '').localeCompare(b.date ?? ''));
     const perMonth = new Map<number, number>();
     for (const h of linked) {
-      const k = (perMonth.get(h.month) ?? 0) + 1;
-      perMonth.set(h.month, k);
-      const n = h.month * 100 + k;
+      // 번호는 재생 목록에 저장되므로 2026년 것은 예전 번호(월×100)를 그대로 쓴다
+      const base = (h.at.y - 2026) * 10000 + h.at.m * 100;
+      const k = (perMonth.get(base) ?? 0) + 1;
+      perMonth.set(base, k);
+      const n = base + k;
       monthlyMap.set(n, { book: h.book!, n: h.num! });
       const bookName = h.book === 'grace' ? '은혜찬송' : '찬송가';
-      monthlyList.push({ n, title: `${h.title || ''} (${bookName} ${h.num}장)`.trim(), section: `${h.month}월`, parts: [], lyric: false });
+      monthlyList.push({ n, title: `${h.title || ''} (${bookName} ${h.num}장)`.trim(), section: labelYM(h.at), parts: [], lyric: false });
     }
   } catch { /* the month list is optional */ }
 }

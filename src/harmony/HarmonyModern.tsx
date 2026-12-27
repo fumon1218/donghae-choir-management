@@ -394,7 +394,7 @@ export default function HarmonyModern(p: ModernProps) {
       )}
       {shown.length === 0 && <div style={{ color: dim, padding: 12, fontSize: 15 }}>{list.length ? '찾는 곡이 없어요.' : bookId === 'mine' ? '아직 음원이 없어요. 위 버튼으로 추가해 보세요.' : '불러오는 중…'}</div>}
       {shown.length > 0 && <button onClick={() => book && playFrom(shown.map(h => ({ book, h })), 0)} style={{ ...pill, margin: '4px 0 6px' }}>▶ 전체 재생 ({shown.length}곡)</button>}
-      {shown.map((h, i) => book && row(`${h.n}`, p.coverOf(book.id, h.n), bookId === 'mine' ? h.title : `${h.n}. ${h.title}`, `${h.section}${h.set ? ` · ${h.set}` : ''}`, !!p.cur && p.cur.book.id === book.id && p.cur.h.n === h.n, () => playFrom(shown.map(x => ({ book, h: x })), i),
+      {shown.map((h, i) => book && row(`${h.n}`, p.coverOf(book.id, h.n), bookId === 'mine' || bookId === 'monthly' ? h.title : `${h.n}. ${h.title}`, `${h.section}${h.set ? ` · ${h.set}` : ''}`, !!p.cur && p.cur.book.id === book.id && p.cur.h.n === h.n, () => playFrom(shown.map(x => ({ book, h: x })), i),
         <>
           {smallBtn('＋', `${h.title} 재생목록에 담기`, () => p.openAdd(p.itemOf(book.id, h)))}
           {bookId === 'mine' && smallBtn('×', `${h.title} 지우기`, () => p.mine.drop(h))}

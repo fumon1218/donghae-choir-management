@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {inMonth,nextOne,replaceMonth,freeDay,shiftYM,labelYM,monthOf} from '../src/lib/dates.ts';
+const h=(date:string,title=date,month=+date.split('-').at(-2)!)=>({month,date,title});
+const L=[h('2026-01-25'),h('2026-12-20'),h('2026-12-27'),h('2027-01-03'),h('01-18')];
+test('해가 다른 같은 달은 섞이지 않는다',()=>{assert.deepEqual(inMonth(L,{y:2027,m:1}).map(x=>x.title),['2027-01-03']);assert.deepEqual(inMonth(L,{y:2026,m:1}).map(x=>x.title),['01-18','2026-01-25'])});
+test('12월 28일에는 1월 3일 곡을 보여 준다',()=>{assert.equal(nextOne(L,new Date(2026,11,28))!.item.title,'2027-01-03');assert.equal(nextOne(L,new Date(2026,11,27,23))!.item.title,'2026-12-27');assert.equal(nextOne(L,new Date(2027,0,4)),null)});
+test('12월에 새해 1월 곡을 넣으면 2027년 날짜가 된다',()=>{const jan=shiftYM({y:2026,m:12},1);assert.deepEqual(jan,{y:2027,m:1});assert.equal(freeDay(jan,0,[]),'2027-01-03');assert.equal(freeDay(jan,0,['2027-01-03']),'2027-01-10');assert.equal(freeDay(jan,3,[]),'2027-01-06')});
+test('한 달을 저장해도 다른 해, 다른 달은 그대로다',()=>{const r=replaceMonth(L,{y:2027,m:1},[h('2027-01-10','새 곡',12)]);assert.equal(r.length,5);assert.equal(r.at(-1)!.title,'새 곡');assert.equal(r.at(-1)!.month,1);assert.ok(r.some(x=>x.title==='2026-01-25'))});
+test('날짜를 다른 달로 옮긴 곡은 그 달로 간다',()=>{const r=replaceMonth(L,{y:2026,m:12},[h('2027-02-07','옮김',12)]);assert.equal(monthOf(r.find(x=>x.title==='옮김')!).m,2);assert.equal(r.find(x=>x.title==='옮김')!.month,2)});
+test('다른 해는 연도를 적는다',()=>{assert.equal(labelYM({y:2027,m:1},new Date(2026,11,27)),'2027년 1월');assert.equal(labelYM({y:2026,m:12},new Date(2026,11,27)),'12월')});
+import {nextPractice} from '../src/lib/dates.ts';
+test('끝난 연습은 건너뛴다',()=>{const P=[{day:'주일 (일요일)',time:'09:00 - 10:30'},{day:'수요일',time:'19:00 - 21:00'},{day:'주일',time:'13:00 - 15:00'}];
+ assert.equal(nextPractice(P,new Date(2026,11,27,8))!.item,P[0]);assert.equal(nextPractice(P,new Date(2026,11,27,12))!.item,P[2]);const n=nextPractice(P,new Date(2026,11,27,18))!;assert.equal(n.item,P[1]);assert.equal(n.date!.getDate(),30);assert.equal(nextPractice([],new Date()),null)});

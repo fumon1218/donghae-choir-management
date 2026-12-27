@@ -1,167 +1,26 @@
-import { useState, FormEvent } from 'react';
-import { Part, Member } from '../data';
-import { User, Loader2, LogOut, ArrowRight, CheckCircle } from 'lucide-react';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase';
-import { signOut, User as FirebaseUser } from 'firebase/auth';
-import logoUrl from '../assets/logo.jpg';
-
-interface JoinProps {
-  user?: FirebaseUser | null;
-  onJoinSuccess?: () => void;
-}
-
-export default function Join({ user, onJoinSuccess }: JoinProps) {
-  const [name, setName] = useState(user?.displayName || '');
-  const [part, setPart] = useState<Part>('Soprano');
-  const [isJoined, setIsJoined] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const parts: Part[] = ['Soprano', 'Alto', 'Tenor', 'Bass', 'Orchestra'];
-
-  const handleSubmit = async (e: FormEvent) => {
+import { useState, type FormEvent } from 'react';
+import { Clock, LogOut } from 'lucide-react';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import type { User } from 'firebase/auth';
+import { db } from '../lib/firebase';
+import { PARTS } from '../lib/people';
+import logo from '../assets/logo.jpg';
+import { say } from './ui';
+/** 로그인은 했지만 아직 승인되지 않은 사람이 보는 화면 */
+export default function Join({ user, name: first, waiting, joined, out }: { user: User; name?: string; waiting: boolean; joined: () => void; out: () => void }) {
+  const [name, setName] = useState(first && first !== '이름 없음' ? first : ''), [part, setPart] = useState(''), [busy, setBusy] = useState(false);
+  const send = async (e: FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      const displayEmail = user?.email?.endsWith('@easy.donghae.church')
-        ? '간편 가입 (이름+숫자)'
-        : (user?.email || '익명 가입 대원');
-
-      await addDoc(collection(db, 'join_requests'), {
-        uid: user?.uid || '',
-        email: displayEmail,
-        name,
-        part,
-        status: 'pending',
-        createdAt: serverTimestamp()
-      });
-      setIsJoined(true);
-      if (onJoinSuccess) onJoinSuccess();
-    } catch (error) {
-      console.error("Error adding document: ", error);
-      alert('가입 신청 중 오류가 발생했습니다. 다시 시도해주세요.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    if (!part) { alert('파트를 골라 주세요.'); return; }
+    setBusy(true);
+    try { await addDoc(collection(db, 'join_requests'), { uid: user.uid, email: user.email?.endsWith('@easy.donghae.church') ? '간편 가입 (이름+숫자)' : user.email || '', name: name.trim(), part, status: 'pending', createdAt: serverTimestamp() }); joined(); }
+    catch (x) { say(x, '가입 신청'); } finally { setBusy(false); }
   };
-
-  if (isJoined) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 px-6 lg:px-8">
-        <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-          <div className="flex justify-center">
-            <div className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 mb-6">
-              <CheckCircle className="w-12 h-12" />
-            </div>
-          </div>
-          <h2 className="text-3xl font-extrabold text-gray-900">가입 완료!</h2>
-          <p className="mt-4 text-gray-600">
-            {name}님, 동해교회 찬양대에 가입 신청이 접수되었습니다.<br />
-            지휘자님의 <b>승인 후</b> 정식 대원 명단에 추가됩니다.
-          </p>
-          <div className="mt-8">
-            <button
-              onClick={() => window.location.href = window.location.origin}
-              className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-all shadow-lg"
-            >
-              메인 화면으로 가기
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center">
-          <img
-            src={logoUrl}
-            alt="Dong-Hae Church Choir Logo"
-            className="w-24 h-24 object-contain"
-            onError={(e) => {
-              // Fallback if image not found
-              e.currentTarget.src = 'https://picsum.photos/seed/choir/200/200';
-            }}
-          />
-        </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-          동해교회 찬양대 가입하기
-        </h2>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          초대 링크를 통해 가입 페이지에 접속하셨습니다.
-        </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow-xl border border-gray-100 sm:rounded-2xl sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                이름
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="본인의 이름을 입력하세요"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-3">
-                파트 선택
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                {parts.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPart(p)}
-                    className={`
-                      py-3 px-4 text-sm font-medium rounded-xl border transition-all
-                      ${part === p
-                        ? 'bg-blue-50 border-blue-500 text-blue-700 shadow-sm'
-                        : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300'
-                      }
-                    `}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    신청 중...
-                  </span>
-                ) : (
-                  '가입 신청하기'
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
+  return <main className="min-h-dvh flex flex-col items-center justify-center px-4 py-8"><img src={logo} alt="" className="w-[118px] h-[100px] object-contain mix-blend-multiply" />
+    <div className="card w-full max-w-[440px] p-5 sm:p-7 mt-5">{waiting ? <div className="text-center space-y-3 py-3"><Clock className="w-11 h-11 text-gold mx-auto" strokeWidth={1.6} /><h1 className="h1">승인을 기다리고 있습니다</h1><p>{first ? `${first} 님, 환영합니다.` : '환영합니다.'}<br />지휘자님이 승인하면 이 화면이 바로 바뀝니다.</p></div>
+      : <form className="space-y-5" onSubmit={send}><div><h1 className="h1">찬양대 가입 신청</h1><p className="text-sub mt-1">지휘자님이 확인하고 승인합니다.</p></div>
+        <div><label className="label" htmlFor="jn">성함</label><input id="jn" required className="field" value={name} onChange={e => setName(e.target.value)} /></div>
+        <fieldset><legend className="label">파트</legend><div className="grid grid-cols-2 gap-2.5">{PARTS.map(p => <button key={p.id} type="button" aria-pressed={part === p.id} onClick={() => setPart(p.id)} className={`min-h-[56px] rounded-xl border text-[18px] font-semibold ${part === p.id ? 'bg-navy border-navy text-white' : 'bg-white border-[#CFC8B8]'} last:col-span-2`}>{p.label}</button>)}</div></fieldset>
+        <button className="btn btn-1 w-full min-h-[56px]" disabled={busy}>{busy ? '보내는 중' : '가입 신청하기'}</button></form>}
+      <button className="btn btn-t text-sub font-medium w-full mt-3" onClick={out}><LogOut />로그아웃</button></div></main>;
 }

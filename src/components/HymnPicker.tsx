@@ -1,10 +1,10 @@
 // 월별 찬송가 편집용: 찬송가/은혜찬송가에서 번호나 제목으로 곡을 찾아 고릅니다.
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import { Loading, Modal, Seg } from './ui';
 import { getBooks, getIndex, type HymnEntry } from '../lib/hymnData';
 
 const PICK_BOOKS = ['hymn', 'grace'];
-const LABEL: Record<string, string> = { hymn: '찬송가', grace: '은혜찬송' };
+export const BOOK_LABEL: Record<string, string> = { hymn: '찬송가', grace: '은혜찬송' };
 
 export default function HymnPicker({ initialBook, onPick, onClose }: {
   initialBook?: string;
@@ -38,43 +38,13 @@ export default function HymnPicker({ initialBook, onPick, onClose }: {
     return list.filter(h => h.title.toLowerCase().includes(low)).slice(0, 60);
   }, [list, q]);
 
-  return (
-    <div className="fixed inset-0 z-[90] bg-black/50 flex items-end sm:items-center justify-center" role="dialog" aria-label="찬송가 찾기" onClick={onClose}>
-      <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-4 border-b border-gray-100">
-          <h3 className="font-bold text-gray-900">찬송가 찾기</h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label="닫기"><X className="w-5 h-5" /></button>
-        </div>
-        <div className="p-3 space-y-2 border-b border-gray-100">
-          <div className="flex gap-2">
-            {PICK_BOOKS.map(id => (
-              <button key={id} onClick={() => setBook(id)}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium border ${book === id ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-200'}`}>
-                {LABEL[id]}
-              </button>
-            ))}
-          </div>
-          <div className="relative">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input autoFocus value={q} onChange={e => setQ(e.target.value)} inputMode="search"
-              placeholder="번호 또는 제목 (예: 305, 주 하나님)"
-              className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
-          </div>
-        </div>
-        <div className="overflow-auto flex-1">
-          {err && <p className="p-4 text-sm text-rose-600">{err}</p>}
-          {!list && !err && <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-blue-500" /></div>}
-          {list && shown.length === 0 && <p className="p-6 text-center text-sm text-gray-500">찾는 곡이 없어요.</p>}
-          {shown.map(h => (
-            <button key={h.n} onClick={() => onPick(book, h)} className="w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-blue-50 active:bg-blue-100">
-              <span className="font-semibold text-blue-700 mr-2">{h.n}장</span>
-              <span className="text-sm text-gray-900">{h.title}</span>
-              {h.section && <span className="block text-xs text-gray-400">{h.section}</span>}
-            </button>
-          ))}
-          {list && !q.trim() && <p className="p-3 text-center text-xs text-gray-400">처음 60곡만 보여요. 번호나 제목으로 검색하세요.</p>}
-        </div>
-      </div>
+  return <Modal title="찬송가 찾기" close={onClose}>
+    <div className="space-y-3">
+      <Seg label="찬송가 책" items={PICK_BOOKS.map(id => [id, BOOK_LABEL[id]] as [string, string])} value={book} set={setBook} />
+      <input autoFocus aria-label="번호 또는 제목" className="field" value={q} onChange={e => setQ(e.target.value)} placeholder="번호 또는 제목 (예: 305)" />
+      {err ? <p className="text-bad py-4">{err}</p> : !list ? <Loading /> : shown.length === 0 ? <p className="py-8 text-center text-sub">찾는 곡이 없어요.</p> : <ul className="rows">{shown.map(h =>
+        <li key={h.n}><button onClick={() => onPick(book, h)} className="w-full text-left flex gap-3 min-h-[56px] items-center py-2 px-1 hover:bg-gold-soft rounded-lg"><b className="w-[64px] shrink-0 text-gold-ink">{h.n}장</b><span className="flex-1">{h.title}</span></button></li>)}</ul>}
+      {list && !q.trim() && <p className="small text-center">처음 60곡만 보여요. 번호나 제목으로 찾아 주세요.</p>}
     </div>
-  );
+  </Modal>;
 }

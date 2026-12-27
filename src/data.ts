@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 export type Part = 'Soprano' | 'Alto' | 'Tenor' | 'Bass' | 'Orchestra';
 
 export interface Member {

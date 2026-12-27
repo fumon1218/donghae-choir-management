@@ -49,9 +49,9 @@ export default function HymnUpload({ onClose }: { onClose: () => void }) {
           {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
           onChange={e => void pick(e.target.files)} />
         <button disabled={busy} onClick={() => input.current?.click()} style={{ padding: '9px 14px', borderRadius: 10, border: '1px solid #aaa', background: '#fff' }}>폴더 선택</button>
-        {plan && !busy && <button onClick={() => void go()} style={{ marginLeft: 8, padding: '9px 14px', borderRadius: 10, border: 0, background: '#2563eb', color: '#fff', fontWeight: 700 }}>올리기 시작</button>}
+        {plan && !busy && <button onClick={() => void go()} style={{ marginLeft: 8, padding: '9px 14px', borderRadius: 10, border: 0, background: '#1F2D4D', color: '#fff', fontWeight: 700 }}>올리기 시작</button>}
         {busy && <button onClick={() => { cancel.current.cancelled = true; }} style={{ marginLeft: 8, padding: '9px 14px', borderRadius: 10, border: '1px solid #c33', background: '#fff', color: '#c33' }}>중단</button>}
-        {busy && <div style={{ height: 8, background: '#eee', borderRadius: 4, marginTop: 12 }}><div style={{ height: 8, borderRadius: 4, background: '#2563eb', width: `${prog[1] ? (prog[0] / prog[1]) * 100 : 0}%` }} /></div>}
+        {busy && <div style={{ height: 8, background: '#eee', borderRadius: 4, marginTop: 12 }}><div style={{ height: 8, borderRadius: 4, background: '#1F2D4D', width: `${prog[1] ? (prog[0] / prog[1]) * 100 : 0}%` }} /></div>}
         {msg && <p style={{ fontSize: 13, marginTop: 10 }}>{msg}{busy ? ` (${prog[0]}/${prog[1]})` : ''}</p>}
         {plan && plan.warnings.length > 0 && <details style={{ fontSize: 12, color: '#a60' }}><summary>건너뛰는 항목 {plan.warnings.length}개</summary>{plan.warnings.slice(0, 40).map((w, i) => <div key={i}>{w}</div>)}</details>}
         {failed.length > 0 && <details style={{ fontSize: 12, color: '#c33' }}><summary>실패 {failed.length}개</summary>{failed.slice(0, 40).map((w, i) => <div key={i}>{w}</div>)}</details>}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { Page } from './ui';
 
 const SETTINGS_DOCS = ['hymns_data', 'opening_hymns', 'schedules', 'advertisement', 'menu_config', 'roles'];
 const COLLECTIONS = ['users', 'board_categories', 'board_posts', 'practice_checks'];
@@ -65,16 +66,9 @@ export default function BackupCard() {
     } finally { setBusy(''); }
   };
 
-  const btn = 'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl text-sm font-bold border border-[#CFC7B2] bg-white hover:bg-[#F7F3EA] disabled:opacity-50';
-  return (
-    <div className="bg-white rounded-2xl border border-[#E6DFCF] p-5 md:p-6">
-      <h2 className="text-lg font-bold text-[#1F2D4D]" style={{ fontFamily: "'Noto Serif KR', serif" }}>데이터 백업</h2>
-      <p className="text-sm text-gray-500 mt-1 leading-relaxed">대원 명단, 월별 찬송가, 시작찬송, 연습 일정, 공지, 게시글을 파일로 보관합니다. 잘못 지웠을 때 복구하는 데 씁니다. 찬송가 악보 자료는 포함되지 않습니다.</p>
-      <div className="flex flex-wrap gap-2 mt-4">
-        <button onClick={fullBackup} disabled={!!busy} className={btn}><Download className="w-4 h-4" />{busy === 'json' ? '내려받는 중…' : '전체 백업 (JSON)'}</button>
-        <button onClick={membersCsv} disabled={!!busy} className={btn}><Download className="w-4 h-4" />{busy === 'csv' ? '내려받는 중…' : '대원 명단 (엑셀용 CSV)'}</button>
-      </div>
-      {msg && <p className="text-sm text-gray-700 mt-3">{msg}</p>}
-    </div>
-  );
+  return <Page narrow title="데이터 백업"><section className="card pad">
+    <p>대원 명단, 월별 찬송가, 시작찬송, 연습 일정, 공지, 게시글을 파일로 보관합니다. 잘못 지웠을 때 되살리는 데 씁니다. 찬송가 악보와 음원은 들어가지 않습니다.</p>
+    <p className="mt-2 text-sub">파일에는 대원 이름이 들어 있으니 다른 사람에게 보내지 마세요.</p>
+    <div className="flex flex-col sm:flex-row gap-2.5 mt-5"><button onClick={fullBackup} disabled={!!busy} className="btn btn-1"><Download />{busy === 'json' ? '내려받는 중' : '전체 백업 받기'}</button><button onClick={membersCsv} disabled={!!busy} className="btn btn-2"><Download />{busy === 'csv' ? '내려받는 중' : '대원 명단 받기 (엑셀)'}</button></div>
+    <p className="mt-4 font-semibold text-done" role="status">{msg}</p></section></Page>;
 }

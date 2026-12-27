@@ -60,13 +60,20 @@ export default function Dashboard({ userRole, userData, go, practice }: Props) {
   const linked = next?.item.book && next.item.num ? { book: next.item.book, n: next.item.num } : null;
   const done = checks.filter(c => people.some(p => p.id === c.uid)).length;
 
+  // 휴대폰에서는 시작찬송이 첫 화면에 다 보이도록 악보 그림을 그 아래에 둔다
+  const [phone, setPhone] = useState(() => matchMedia('(max-width: 639px)').matches);
+  useEffect(() => { const m = matchMedia('(max-width: 639px)'), f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  const preview = next && <div className="max-sm:paper sm:mt-5 sm:border-t sm:border-line relative h-[164px] sm:h-auto sm:flex-1 sm:min-h-[180px] overflow-hidden">
+              {linked && sheet === 'ok' ? <button aria-label={`${next.item.title} 악보 열기`} onClick={play(next.item)} className="absolute inset-0 text-left max-sm:px-3 max-sm:pt-1"><Suspense fallback={null}><ScoreSheet key={linked.book + linked.n} {...linked} title={next.item.title} fail={none => setSheet(none ? 'none' : 'error')} /></Suspense><span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" /></button>
+                : <img src={IMG + 'dash-hero.jpg'} alt="" className="absolute inset-0 w-full h-full object-cover object-right rounded sm:mt-5" />}{!(linked && sheet === 'ok') && <span className="absolute left-3 bottom-3 bg-navy text-white text-[16px] font-medium rounded-lg px-3 py-2">{sheet === 'error' ? '악보를 불러오지 못했습니다' : '등록된 악보가 없습니다'}</span>}</div>;
+
   return <div className="space-y-6 lg:space-y-8">
     <div className="hidden lg:flex items-center justify-between min-h-[40px]"><h1 className="h1">동해교회 찬양대</h1><span className="flex items-center gap-2 font-semibold text-navy"><CalendarDays className="w-5 h-5 text-gold" />{now.getFullYear()}년 {longDate(now)}</span></div>
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6 xl:gap-7">
-      <section aria-label="이번 주일 찬송" className="grid grid-cols-[116px_minmax(0,1fr)] sm:grid-cols-[210px_minmax(0,1fr)] lg:grid-cols-[250px_minmax(0,1fr)] gap-x-4 sm:gap-x-6 gap-y-4">
-        <div aria-hidden="true" className="cover relative flex flex-col p-3 pl-4 sm:p-6 sm:pl-8 min-h-[164px] sm:min-h-[380px]" style={{ '--cloth': '#22325A' } as React.CSSProperties}>
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-3 sm:gap-6 xl:gap-7">
+      <section aria-label="이번 주일 찬송" className="grid grid-cols-[116px_minmax(0,1fr)] sm:grid-cols-[210px_minmax(0,1fr)] lg:grid-cols-[250px_minmax(0,1fr)] gap-x-4 sm:gap-x-6 gap-y-3">
+        <div aria-hidden="true" className="cover relative flex flex-col p-3 pl-4 sm:p-6 sm:pl-8 min-h-[136px] sm:min-h-[380px]" style={{ '--cloth': '#22325A' } as React.CSSProperties}>
           <span className="absolute top-0 right-3 sm:right-5 w-4 sm:w-6 h-10 sm:h-16 bg-gold [clip-path:polygon(0_0,100%_0,100%_100%,50%_82%,0_100%)]" />
-          <div className="cover-label mt-7 sm:mt-14 px-2 sm:px-5 py-3 sm:py-7 text-center"><b className="block font-serif text-[17px] sm:text-[26px] leading-tight">{next?.item.num ? `${next.item.num}장` : '찬송'}</b>{next && <span className="block mt-1 sm:mt-2 text-[14px] sm:text-[16px] font-semibold text-gold-ink">{next.date.getMonth() + 1}월 {next.date.getDate()}일</span>}</div>
+          <div className="cover-label mt-6 sm:mt-14 px-2 sm:px-5 py-3 sm:py-7 text-center"><b className="block font-serif text-[17px] sm:text-[26px] leading-tight">{next?.item.num ? `${next.item.num}장` : '찬송'}</b>{next && <span className="block mt-1 sm:mt-2 text-[14px] sm:text-[16px] font-semibold text-gold-ink">{next.date.getMonth() + 1}월 {next.date.getDate()}일</span>}</div>
           <div className="cover-staff mt-auto hidden sm:block" /></div>
         <div className="contents sm:paper sm:flex sm:flex-col sm:min-w-0 sm:overflow-hidden sm:p-6 lg:p-7">
           {songs.loading ? <Loading /> : next ? <>
@@ -76,20 +83,19 @@ export default function Dashboard({ userRole, userData, go, practice }: Props) {
             <div className="col-span-2 flex gap-2.5 sm:mt-5 max-sm:*:flex-1 max-sm:*:px-3">
               <button className="btn btn-1 min-h-[56px]" onClick={(sheet !== 'none' && play(next.item)) || (() => go('mp3-player'))}><Play fill="currentColor" strokeWidth={0} />{linked && sheet !== 'none' ? '악보 보며 연습' : '찬송가 연습'}</button>
               {uid && <button aria-pressed={mine} disabled={busy} onClick={toggle} className={`btn min-h-[56px] ${mine ? 'bg-gold-soft border border-gold text-gold-ink' : 'btn-2'}`}><Check />{mine ? '연습했어요' : '연습 체크'}</button>}</div>
-            <div className="col-span-2 max-sm:paper sm:mt-5 sm:border-t sm:border-line relative h-[164px] sm:h-auto sm:flex-1 sm:min-h-[180px] overflow-hidden">
-              {linked && sheet === 'ok' ? <button aria-label={`${next.item.title} 악보 열기`} onClick={play(next.item)} className="absolute inset-0 text-left max-sm:px-3 max-sm:pt-1"><Suspense fallback={null}><ScoreSheet key={linked.book + linked.n} {...linked} title={next.item.title} fail={none => setSheet(none ? 'none' : 'error')} /></Suspense><span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" /></button>
-                : <img src={IMG + 'dash-hero.jpg'} alt="" className="absolute inset-0 w-full h-full object-cover object-right rounded sm:mt-5" />}{!(linked && sheet === 'ok') && <span className="absolute left-3 bottom-3 bg-navy text-white text-[16px] font-medium rounded-lg px-3 py-2">{sheet === 'error' ? '악보를 불러오지 못했습니다' : '등록된 악보가 없습니다'}</span>}</div></> : <>
+            {!phone && preview}</> : <>
             <div className="self-center sm:self-auto"><span className="text-[16px] font-bold text-gold-ink">이번 주일 찬송</span><h2 className="mt-1 font-serif font-bold text-navy-deep text-[23px] lg:text-[30px] leading-[1.4]">아직 등록되지 않았습니다</h2></div>
             <button className="btn btn-1 col-span-2 sm:self-start sm:mt-5" onClick={() => go('hymns')}>월별 찬송가 보기</button></>}
         </div>
       </section>
       <section aria-label="시작찬송" className="flex flex-col"><Head title="시작찬송" more={() => go('opening-hymns')} />
-        {opening.loading ? <Loading /> : <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4 flex-1">{lead2.map(({ type, name, next: n }) => { const o = n?.item, a = o && play(o as unknown as Hymn);
-          return <article key={type} className="paper relative flex flex-col justify-center pl-8 pr-4 py-4 min-h-[132px]"><span className="absolute inset-y-0 left-0 w-4 cover !rounded-r-none !shadow-none" style={{ '--cloth': type === 'Sunday' ? '#5B2632' : '#24443A' } as React.CSSProperties} />
+        {opening.loading ? <Loading /> : <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-3 sm:gap-4 flex-1">{lead2.map(({ type, name, next: n }) => { const o = n?.item, a = o && play(o as unknown as Hymn);
+          return <article key={type} className="paper relative flex flex-col justify-center pl-8 pr-4 py-2.5 sm:py-4 min-h-[98px] sm:min-h-[132px]"><span className="absolute inset-y-0 left-0 w-4 cover !rounded-r-none !shadow-none" style={{ '--cloth': type === 'Sunday' ? '#5B2632' : '#24443A' } as React.CSSProperties} />
             <div className="flex items-center justify-between gap-2"><span className="text-[16px] font-bold text-gold-ink">{name} 시작찬송</span>{n && <span className="small">{n.date.getMonth() + 1}월 {n.date.getDate()}일</span>}</div>
             {o ? <div className="flex items-center gap-3 mt-1"><div className="flex-1 min-w-0">{([[o.num, o.title], [o.num2, o.title2]] as const).filter(x => x[1]).map(([num, t], i) => <p key={i} className="text-[19px] font-bold text-navy leading-snug mt-0.5">{num && <span className="font-serif mr-1.5">{num}장</span>}{t}</p>)}{o.leader && <p className="small mt-1">인도 {o.leader}</p>}</div>
               {a && <button className="icon-btn !w-[52px] !h-[52px] bg-navy/[.06]" aria-label={`${o.title} 연습하기`} onClick={a}><Play fill="currentColor" strokeWidth={0} /></button>}</div> : <p className="text-sub mt-1">아직 등록되지 않았습니다.</p>}</article>; })}</div>}</section>
     </div>
+    {phone && preview}
     <section aria-label="이달의 주일찬송"><Head title={`${now.getMonth() + 1}월 주일찬송`} more={() => go('hymns')} />
       {songs.loading ? <Loading /> : month.length ? <div ref={shelf} className="flex gap-4 lg:gap-5 overflow-x-auto snap-x -mx-4 px-4 lg:mx-0 lg:px-0 pb-6 pt-1">{month.map((h, i) => { const d = parseDate(h.date), on = h === next?.item, a = play(h);
         return <button key={i} data-now={on || undefined} aria-label={`${d ? longDate(d) : ''} ${h.title}${on ? ', 이번 주' : ''}`} onClick={a ?? (() => go('hymns'))} className={`cover snap-start scroll-ml-4 relative shrink-0 w-[166px] lg:w-auto lg:flex-1 lg:max-w-[280px] lg:min-w-[170px] h-[214px] lg:h-[232px] flex flex-col text-left p-3 pl-5 transition-transform hover:-translate-y-1 ${h.date && h.date < today ? 'saturate-[.8]' : ''}`} style={{ '--cloth': on ? '#22325A' : CLOTH[i % CLOTH.length] } as React.CSSProperties}>

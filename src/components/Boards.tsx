@@ -22,6 +22,7 @@ export default function Boards({ userRole, userData, manage }: { userRole: strin
   const id = board ?? boards?.[0]?.id ?? (boards ? 'default' : null);
   const [posts, setPosts] = useState<BoardPost[] | null>(null), [open, setOpen] = useState<string | null>(null), [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false), [up, setUp] = useState(false), [old, setOld] = useState(oldPosts), [bring, setBring] = useState(false);
+  const from = useRef(0);
   const me = userData?.uid, moderator = isConductor(userRole) || userRole === '게시판 관리자' || (userRole === '자유게시판 관리자' && id === 'default');
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function Boards({ userRole, userData, manage }: { userRole: strin
 
   if (!boards || !id) return <Page narrow title="게시판"><div className="card"><Loading /></div></Page>;
   if (post) return <div className="max-w-[860px] space-y-4">
-    <button className="btn btn-t -ml-2" onClick={() => setOpen(null)}><ArrowLeft />목록으로</button>
+    <button className="btn btn-t -ml-2" onClick={() => { setOpen(null); requestAnimationFrame(() => scrollTo(0, from.current)); }}><ArrowLeft />목록으로</button>
     <article className="card pad">
       <div className="flex items-center gap-3"><Avatar name={post.author} size={44} /><div className="flex-1 min-w-0"><b className="text-navy">{post.author}</b><div className="small">{postDate(post.createdAt)}</div></div>
         {post.authorUid === me && <button className="icon-btn" aria-label="글 고치기" onClick={() => setDraft({ id: post.id, content: post.content, imageUrl: post.imageUrl || '', youtubeUrl: post.youtubeUrl || '' })}><Pencil /></button>}
@@ -79,7 +80,7 @@ export default function Boards({ userRole, userData, manage }: { userRole: strin
   }
   return <Page narrow title="게시판" bar={tabs.length > 1 && <Seg label="게시판 고르기" items={tabs} value={id} set={setBoard} />} action={<>{isConductor(userRole) && <button className="btn btn-t text-sub max-lg:hidden" onClick={manage}><Settings />게시판 관리</button>}<button className="btn btn-1" onClick={() => setDraft({ content: '', imageUrl: '', youtubeUrl: '' })}><Pencil />글쓰기</button></>}>
     {old.length > 0 && <div className="bg-gold-soft border border-gold/40 rounded-2xl pad flex flex-wrap items-center gap-3"><p className="flex-1 min-w-[220px]"><b className="text-navy">다른 대원에게 보이지 않던 글 {old.length}개가 있어요.</b><br />예전 게시판의 글은 이 기기에만 저장돼 있었습니다.</p><button className="btn btn-1" onClick={() => setBring(true)}>확인하기</button></div>}
-    <section className="card overflow-hidden">{!posts ? <Loading /> : posts.length ? <ul className="rows">{posts.map(p => { const [head, ...rest] = p.content.trim().split('\n'); return <li key={p.id}><button onClick={() => { setOpen(p.id); scrollTo(0, 0); }} className="w-full text-left flex items-center gap-3 min-h-[84px] px-4 lg:px-6 py-3 hover:bg-gold-soft/60">
+    <section className="card overflow-hidden">{!posts ? <Loading /> : posts.length ? <ul className="rows">{posts.map(p => { const [head, ...rest] = p.content.trim().split('\n'); return <li key={p.id}><button onClick={() => { from.current = scrollY; setOpen(p.id); scrollTo(0, 0); }} className="w-full text-left flex items-center gap-3 min-h-[84px] px-4 lg:px-6 py-3 hover:bg-gold-soft/60">
       <span className="flex-1 min-w-0"><b className="block text-[18px] font-semibold leading-snug line-clamp-2">{head}</b>{rest.join(' ').trim() && <span className="block text-sub truncate">{rest.join(' ')}</span>}<span className="small flex flex-wrap items-center gap-x-2">{p.author}<i className="w-px h-3.5 bg-line" />{postDate(p.createdAt)}{!!p.comments?.length && <><i className="w-px h-3.5 bg-line" /><span className="text-gold-ink font-semibold">댓글 {p.comments.length}</span></>}{(p.imageUrl || p.youtubeUrl) && <><i className="w-px h-3.5 bg-line" />{p.imageUrl ? '사진' : '영상'}</>}</span></span>
       <ChevronRight className="w-[22px] h-[22px] text-sub shrink-0" /></button></li>; })}</ul> : <Empty icon={<MessageSquare />} text="아직 등록된 글이 없습니다." />}</section>
     {draft && editor()}

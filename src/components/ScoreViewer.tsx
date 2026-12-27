@@ -1,6 +1,6 @@
 // Read-only sheet music: draws a Score (the same model the player uses) as engraved-looking SVG.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { durationTicks, pitchToDiatonic, TPQ, type Clef, type Pitch, type Score, type ScoreItem, type ScorePart } from '../harmony/score';
+import { durationTicks, expandRepeats, pitchToDiatonic, TPQ, type Clef, type Pitch, type Score, type ScoreItem, type ScorePart } from '../harmony/score';
 import { ScorePlayer, buildPlayable } from '../harmony/scorePlayer';
 import type { AudioEngine } from '../harmony/audio';
 import { loadRepeat, saveRepeat, onRepeatChange } from '../harmony/repeatPref';
@@ -275,6 +275,13 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
   }, [onClose]);
 
   const W = Math.max(300, (cw - 12) / zoom);
+  // 재생하는 곳을 따라가기: 몇 초에 몇 번째 마디인가 (도돌이표를 편 순서)
+  const times = useMemo(() => {
+    const part = score.parts.find(p => !p.percussion); if (!part) return [];
+    const at = new Map(part.measures.map((m, i) => [m, i] as const)), spt = 60 / (score.tempo || 100) / TPQ; let t = 0;
+    return expandRepeats(part).map(m => { const r = { t: t * spt, i: at.get(m) ?? 0 }; t += m.items.reduce((a, it) => a + durationTicks(it.duration), 0); return r; });
+  }, [score]);
+  const nowM = !sheet && (playing || pos > 0) ? times.filter(x => x.t <= pos + .05).at(-1)?.i ?? -1 : -1;
   const layout = useMemo(() => {
     const nM = Math.max(0, ...score.parts.map(p => p.measures.length));
     const mls = Array.from({ length: nM }, (_, i) => layoutMeasure(score, i));
@@ -304,6 +311,7 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
   const sysH = rowHs.reduce((a, b) => a + b, 0) + 4;
   void partGap;
   const nodes: React.ReactNode[] = [];
+  const spots: { i: number; s: number; x: number; w: number; y: number }[] = [];   // 마디가 놓인 자리
   let y = 24;
   layout.systems.forEach((s, si) => {
     const sysTop = y;
@@ -328,6 +336,7 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
         const ml = layout.mls[mi];
         const mm = { ...ml, w: ml.w * s.scale, xs: new Map([...ml.xs].map(([k, v]) => [k, v * s.scale])) };
         drawPart(part, pi, mi, mm, x, top, nodes, pi === lyricPart);
+        if (pi === 0) spots.push({ i: mi, s: si, x, w: mm.w, y: sysTop });
         const pm = part.measures[mi];
         nodes.push(<Bar key={`bar${si}-${pi}-${mi}`} x={x + mm.w} top={top} bottom={top + STAFF_H} kind={pm?.end} />);
         if (pm?.chords?.length) pm.chords.forEach((c, ci) => nodes.push(<text key={`ch${si}-${pi}-${mi}-${ci}`} x={x + 14 * s.scale + (c.beat * TPQ / TPQ) * 28} y={top - 6} fontSize={11} fontWeight={700} fill="#444">{c.text}</text>));
@@ -343,6 +352,19 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
     y = sysTop + sysH + sysGap;
   });
 
+  const spot = spots.find(p => p.i === nowM), touched = useRef(0);
+  // 다음 줄로 넘어가면 악보를 저절로 올린다. 손으로 넘긴 뒤 4초 동안은 건드리지 않는다
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || !playing || !spot || Date.now() - touched.current < 4000) return;
+    el.scrollTo({ top: Math.max(0, spot.y * zoom - Math.max(12, (el.clientHeight - sysH * zoom) * .2)), behavior: 'smooth' });
+  }, [spot?.s, playing, zoom]);
+  // 마디를 누르면 그 마디부터
+  const jump = (e: React.MouseEvent<SVGSVGElement>) => {
+    const b = e.currentTarget.getBoundingClientRect(), px = (e.clientX - b.left) / zoom, py = (e.clientY - b.top) / zoom;
+    const hit = spots.find(p => px >= p.x && px < p.x + p.w && py >= p.y && py < p.y + sysH + sysGap), at = hit && times.find(t => t.i === hit.i);
+    if (at) { touched.current = 0; seek(at.t); }
+  };
   if (sheet) return <div ref={wrap}><svg width={W * zoom} height={y * zoom} viewBox={`0 0 ${W} ${y}`} style={{ display: 'block' }} role="img" aria-label={`${title} 악보 첫 부분`}>{nodes}</svg></div>;
   return (
     <div role="dialog" aria-label="악보 보기" style={{ position: 'fixed', inset: 0, zIndex: 75, background: '#f7f4ec', display: 'flex', flexDirection: 'column' }}>
@@ -355,8 +377,9 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
         <button aria-label="작게" onClick={() => setZoom(z => Math.max(0.6, +(z - 0.15).toFixed(2)))} style={{ border: '1px solid #bbb', borderRadius: 8, minWidth: 48, height: 48, fontSize: 20, background: '#fff' }}>−</button>
         <button aria-label="크게" onClick={() => setZoom(z => Math.min(2, +(z + 0.15).toFixed(2)))} style={{ border: '1px solid #bbb', borderRadius: 8, minWidth: 48, height: 48, fontSize: 20, background: '#fff' }}>+</button>
       </div>
-      <div ref={wrap} style={{ flex: 1, overflow: 'auto', padding: '4px 6px 40px' }}>
-        <svg width={W * zoom} height={(y + 10) * zoom} viewBox={`0 0 ${W} ${y + 10}`} style={{ display: 'block', background: '#fff', borderRadius: 6, boxShadow: '0 1px 6px rgba(0,0,0,.12)' }}>
+      <div ref={wrap} onPointerDown={() => { touched.current = Date.now(); }} onWheel={() => { touched.current = Date.now(); }} onTouchMove={() => { touched.current = Date.now(); }} style={{ flex: 1, overflow: 'auto', overscrollBehavior: 'contain', padding: '4px 6px 40px' }}>
+        <svg width={W * zoom} height={(y + 10) * zoom} viewBox={`0 0 ${W} ${y + 10}`} style={{ display: 'block', background: '#fff', borderRadius: 6, boxShadow: '0 1px 6px rgba(0,0,0,.12)' }} onClick={jump}>
+          {spot && <rect data-now={spot.i} x={spot.x} y={spot.y + 2} width={spot.w} height={sysH} rx={4} fill="#FFE9B0" />}
           {nodes}
         </svg>
         <p style={{ textAlign: 'center', fontSize: 14, color: '#586172', marginTop: 8 }}>보기 전용</p>
@@ -395,7 +418,7 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
             <button onClick={toggleRepeatOne} aria-pressed={repeatOne} aria-label="1곡 반복"
               style={{ marginLeft: 'auto', padding: '8px 12px', minHeight: 44, borderRadius: 12, border: '1px solid ' + (repeatOne ? '#1F2D4D' : '#ccc'), background: repeatOne ? '#1F2D4D' : '#fff', color: repeatOne ? '#fff' : '#333', fontSize: 15, cursor: 'pointer' }}>{repeatOne ? '반복 켜짐' : '반복'}</button>
           </div>
-          {(note || !used) && <p style={{ fontSize: 15, color: '#4B5565', margin: '6px 0 0' }}>{note || '누르면 내 파트만, 한 번 더 누르면 나머지만 들립니다.'}</p>}
+          {(note || !used) && <p style={{ fontSize: 15, color: '#4B5565', margin: '6px 0 0' }}>{note || '파트를 누르면 내 파트만, 마디를 누르면 거기부터 들립니다.'}</p>}
         </div>
       )}
     </div>

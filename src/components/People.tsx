@@ -18,7 +18,7 @@ export const useFilter = (people: Person[]) => {
 export default function People() {
   const { people, loading } = usePeople(), f = useFilter(people);
   return <Page title="인원 현황" action={<span className="font-semibold text-navy text-right">모두 {people.length}명</span>}>
-    <Find q={f.q} set={f.setQ} /><PartChips people={people} value={f.part} set={f.setPart} />
+    <div className="sticky z-20 top-[calc(60px+env(safe-area-inset-top))] lg:top-0 bg-cream -mx-4 px-4 lg:mx-0 lg:px-0 py-2 space-y-2.5"><Find q={f.q} set={f.setQ} /><PartChips people={people} value={f.part} set={f.setPart} /></div>
     {loading ? <div className="card"><Loading /></div> : f.list.length ? PARTS.map(p => { const l = f.list.filter(m => partOf(m.part).id === p.id); return l.length > 0 && <section key={p.id} className="card overflow-hidden"><h2 className="h2 flex items-center gap-2.5 px-4 lg:px-6 py-3.5"><span className="w-3 h-3 rounded-[4px]" style={{ background: p.color }} />{p.label}<span className="text-sub text-[17px] font-medium">{l.length}명</span></h2>
       <ul className="border-t border-line grid sm:grid-cols-2 xl:grid-cols-3">{l.map(m => <li key={m.id} className="flex items-center gap-3 px-4 lg:px-6 min-h-[72px] border-b border-line -mb-px"><Avatar name={m.name} url={m.imageUrl} part={m.part} /><b className="text-[18px] font-semibold">{m.name}</b>{roleTag(m.role)}</li>)}</ul></section>; })
       : <div className="card"><Empty icon={<Users />} text="검색한 이름의 대원이 없습니다." /></div>}

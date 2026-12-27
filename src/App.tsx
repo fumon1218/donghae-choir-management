@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
@@ -55,12 +55,22 @@ export default function App() {
   return <Inside key={user.uid} me={me!} role={role!} out={out} />;
 }
 
+/** 자료가 그려지며 길이가 바뀌는 동안 보던 자리를 지킨다. 손을 대면 바로 그만둔다 */
+function restore(y: number) {
+  const end = Date.now() + 700; let on = true;
+  const stop = () => { on = false; };
+  addEventListener('touchstart', stop, { once: true, passive: true }); addEventListener('wheel', stop, { once: true, passive: true });
+  const f = () => { if (!on) return; scrollTo(0, y); if (Date.now() < end) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
 function Inside({ me, role, out }: { me: Me; role: string; out: () => void }) {
   const [tab, setTab] = useState('dashboard'), [target, setTarget] = useState<PracticeTarget | null>(null), [manage, setManage] = useState(false), [profile, setProfile] = useState(false);
   const { data: config } = useSettings<MenuConfig>('menu_config');
   // 휴대폰의 「뒤로」가 앱을 닫지 않고 앞 화면으로 가게 한다
-  const go = (t: string) => { if (t !== tab) history.pushState({ tab: t }, ''); setTarget(null); setTab(t); scrollTo(0, 0); };
-  useEffect(() => { history.replaceState({ tab: 'dashboard' }, ''); const back = (e: PopStateEvent) => { setTarget(null); setTab(e.state?.tab ?? 'dashboard'); scrollTo(0, 0); }; addEventListener('popstate', back); return () => removeEventListener('popstate', back); }, []);
+  // 새로 연 화면은 맨 위에서, 「뒤로」 간 화면은 보던 자리에서
+  const seen = useRef<Record<string, number>>({}), here = useRef(tab); here.current = tab;
+  const go = (t: string) => { seen.current[tab] = scrollY; if (t !== tab) history.pushState({ tab: t }, ''); setTarget(null); setTab(t); scrollTo(0, 0); };
+  useEffect(() => { history.scrollRestoration = 'manual'; history.replaceState({ tab: 'dashboard' }, ''); const back = (e: PopStateEvent) => { const t = e.state?.tab ?? 'dashboard'; seen.current[here.current] = scrollY; setTarget(null); setTab(t); restore(seen.current[t] ?? 0); }; addEventListener('popstate', back); return () => removeEventListener('popstate', back); }, []);
   const practice = (book: string, n: number) => { go('mp3-player'); setTarget({ book, n }); };
   const lead = isConductor(role);
   const view = () => {

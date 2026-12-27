@@ -1,14 +1,30 @@
 // 모든 화면이 함께 쓰는 조각들. 화면마다 따로 꾸미지 않는다.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Loader2, Music2, Play, X } from 'lucide-react';
 import { shiftYM, sameYM, thisMonth, parseDate, DAYS, type YM } from '../lib/dates';
 import { partOf } from '../lib/people';
 
 export const IMG = import.meta.env.BASE_URL + 'images/';
 
-export function Page({ title, action, bar, children, narrow }: { title: string; action?: ReactNode; /** 달·게시판 고르기. 휴대폰에서는 단추보다 먼저 보인다 */ bar?: ReactNode; children: ReactNode; narrow?: boolean }) {
+/** 컴퓨터처럼 넓은 화면인가. 좁으면 제목과 단추가 위쪽 머리줄로 올라간다 */
+export function useWide() {
+  const [w, setW] = useState(() => matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => { const m = matchMedia('(min-width: 1024px)'), f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return w;
+}
+/**
+ * 화면 하나. 휴대폰에서는 제목은 머리줄(Frame)이 보여 주고, action은 머리줄 오른쪽에 놓인다.
+ * editing이면 취소·저장 단추가 화면 맨 아래에 붙어 늘 보인다. inline이면 단추를 본문에 둔다.
+ */
+export function Page({ title, action, bar, children, narrow, editing, inline }: { title: string; action?: ReactNode; bar?: ReactNode; children: ReactNode; narrow?: boolean; editing?: boolean; inline?: boolean }) {
+  const wide = useWide(), [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById('page-action')), [wide]);
   return <div className={`space-y-4 lg:space-y-5 ${narrow ? 'max-w-[860px]' : ''}`}>
-    <div className="flex flex-wrap items-center justify-between gap-3 min-h-[48px]"><h1 className="h1">{title}</h1>{action && <div className="flex flex-wrap gap-2.5 max-sm:order-2 max-sm:w-full max-sm:*:flex-1">{action}</div>}{bar && <div className="w-full max-sm:order-1 lg:mt-2">{bar}</div>}</div>
+    {wide && <div className="flex items-center justify-between gap-3 min-h-[48px]"><h1 className="h1">{title}</h1>{action && <div className="flex gap-2.5">{action}</div>}</div>}
+    {bar}
+    {!wide && action && (editing ? createPortal(<div data-editing className="fixed inset-x-0 bottom-0 z-[45] bg-white border-t border-line px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]"><div className="flex gap-2.5 max-w-[640px] mx-auto *:flex-1 *:min-h-[54px]">{action}</div></div>, document.body)
+      : inline ? <div className="flex gap-2.5 *:flex-1">{action}</div> : slot && createPortal(action, slot))}
     {children}
   </div>;
 }

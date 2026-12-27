@@ -196,6 +196,8 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
   const [speed, setSpeed] = useState(1);
   const [states, setStates] = useState<PartState[]>(() => score.parts.map(() => 'on'));
   const [note, setNote] = useState('');
+  // 파트 단추를 한 번 써 본 사람에게는 설명을 다시 보이지 않는다
+  const [used, setUsed] = useState(() => { try { return !!localStorage.getItem('part_hint'); } catch { return false; } });
   // 1곡 반복: 끝나면 처음부터 다시 (플레이어와 같은 설정을 씁니다)
   const [repeatOne, setRepeatOne] = useState(() => loadRepeat() === 'one');
   const repeatRef = useRef(repeatOne);
@@ -225,6 +227,7 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
     p.refresh();
   };
   const togglePart = (i: number) => {
+    if (!used) { setUsed(true); try { localStorage.setItem('part_hint', '1'); } catch { /* 없어도 된다 */ } }
     setStates((prev: PartState[]) => {
       const n = NEXT[prev[i]];
       const st = prev.map((x: PartState) => (n === 'solo' && x === 'solo' ? 'on' : x)) as PartState[];
@@ -245,6 +248,15 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
   const seek = (v: number) => { const p = player.current; if (!p) return; p.seek(v); setPos(v); };
   const setSp = (v: number) => { setSpeed(v); const p = player.current; if (p) { p.speed = v; p.refresh(); } };
   const label = (i: number) => (partNames[i] && partNames[i].trim()) || `${i + 1}번 파트`;
+
+  // 악보를 보는 동안 화면이 저절로 꺼지지 않게 한다 (지원하지 않는 기기에서는 그냥 넘어간다)
+  useEffect(() => {
+    if (sheet || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null, end = false;
+    const hold = () => { if (document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(l => { if (end) void l.release(); else lock = l; }).catch(() => {}); };
+    hold(); document.addEventListener('visibilitychange', hold);
+    return () => { end = true; document.removeEventListener('visibilitychange', hold); void lock?.release(); };
+  }, [sheet]);
 
   const wrap = useRef<HTMLDivElement>(null);
   const [cw, setCw] = useState(360);
@@ -335,9 +347,9 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
   return (
     <div role="dialog" aria-label="악보 보기" style={{ position: 'fixed', inset: 0, zIndex: 75, background: '#f7f4ec', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', background: '#fff', borderBottom: '1px solid #ddd' }}>
-        <button onClick={onClose} style={{ border: '1px solid #bbb', borderRadius: 8, padding: '6px 14px', minHeight: 48, fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap', background: '#fff', cursor: 'pointer' }}>← {closeLabel}</button>
+        <button onClick={onClose} style={{ border: '1px solid #bbb', borderRadius: 8, padding: '6px 14px', minHeight: 48, fontSize: 16, fontWeight: 600, background: '#fff', cursor: 'pointer' }} aria-label={closeLabel}>←</button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 17, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+          <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{title}</div>
           {subtitle && <div style={{ fontSize: 14, color: '#586172' }}>{subtitle}</div>}
         </div>
         <button aria-label="작게" onClick={() => setZoom(z => Math.max(0.6, +(z - 0.15).toFixed(2)))} style={{ border: '1px solid #bbb', borderRadius: 8, minWidth: 48, height: 48, fontSize: 20, background: '#fff' }}>−</button>
@@ -362,32 +374,28 @@ export default function ScoreViewer({ score, title, subtitle, onClose, closeLabe
             <span style={{ fontSize: 14, color: '#586172', minWidth: 38 }}>{fmtT(playable.total)}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 14, color: '#586172' }}>속도</span>
-            {[0.7, 0.85, 1].map(v => (
-              <button key={v} onClick={() => setSp(v)}
-                style={{ padding: '9px 14px', minHeight: 42, borderRadius: 999, border: '1px solid ' + (speed === v ? '#1F2D4D' : '#ccc'), background: speed === v ? '#1F2D4D' : '#fff', color: speed === v ? '#fff' : '#333', fontSize: 14, cursor: 'pointer' }}>{v === 1 ? '보통' : `${v}×`}</button>
-            ))}
-            <span style={{ width: 1, height: 18, background: '#ddd', margin: '0 4px' }} />
-            <button onClick={toggleRepeatOne} aria-pressed={repeatOne}
-              style={{ padding: '9px 14px', minHeight: 42, borderRadius: 999, border: '1px solid ' + (repeatOne ? '#1F2D4D' : '#ccc'), background: repeatOne ? '#1F2D4D' : '#fff', color: repeatOne ? '#fff' : '#333', fontSize: 14, cursor: 'pointer' }}>🔂 1곡 반복{repeatOne ? ' 켜짐' : ''}</button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 14, color: '#586172' }}>파트</span>
             {score.parts.map((_, i) => {
               const st = states[i] ?? 'on';
               const style = st === 'solo' ? { background: '#1F2D4D', color: '#fff', border: '1px solid #1F2D4D' }
                 : st === 'mute' ? { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', textDecoration: 'line-through' as const }
                 : { background: '#fff', color: '#333', border: '1px solid #ccc' };
               return (
-                <button key={i} onClick={() => togglePart(i)} style={{ padding: '9px 14px', minHeight: 42, borderRadius: 999, fontSize: 14, cursor: 'pointer', ...style }}>
+                <button key={i} onClick={() => togglePart(i)} style={{ flex: '1 0 auto', padding: '8px 10px', minHeight: 48, borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer', ...style }}>
                   {label(i)}{st === 'solo' ? ' 만' : st === 'mute' ? ' 끔' : ''}
                 </button>
               );
             })}
           </div>
-          <p style={{ fontSize: 14, color: '#586172', margin: '6px 0 0' }}>
-            파트 이름을 누를 때마다 <b>내 파트만</b> → <b>끔(나머지만 듣기)</b> → <b>전체</b> 순서로 바뀌어요.{note ? ` ${note}` : ''}
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 14, color: '#586172' }}>속도</span>
+            {[0.7, 0.85, 1].map(v => (
+              <button key={v} onClick={() => setSp(v)}
+                style={{ padding: '8px 12px', minHeight: 44, borderRadius: 12, border: '1px solid ' + (speed === v ? '#1F2D4D' : '#ccc'), background: speed === v ? '#1F2D4D' : '#fff', color: speed === v ? '#fff' : '#333', fontSize: 15, cursor: 'pointer' }}>{v === 1 ? '보통' : `${v}×`}</button>
+            ))}
+            <button onClick={toggleRepeatOne} aria-pressed={repeatOne} aria-label="1곡 반복"
+              style={{ marginLeft: 'auto', padding: '8px 12px', minHeight: 44, borderRadius: 12, border: '1px solid ' + (repeatOne ? '#1F2D4D' : '#ccc'), background: repeatOne ? '#1F2D4D' : '#fff', color: repeatOne ? '#fff' : '#333', fontSize: 15, cursor: 'pointer' }}>{repeatOne ? '반복 켜짐' : '반복'}</button>
+          </div>
+          {(note || !used) && <p style={{ fontSize: 15, color: '#4B5565', margin: '6px 0 0' }}>{note || '누르면 내 파트만, 한 번 더 누르면 나머지만 들립니다.'}</p>}
         </div>
       )}
     </div>

@@ -78,8 +78,8 @@ export default function Dashboard({ userRole, userData, go, practice }: Props) {
         <div className="contents sm:paper sm:flex sm:flex-col sm:min-w-0 sm:overflow-hidden sm:p-6 lg:p-7">
           {songs.loading ? <Loading /> : next ? <>
             <div className="min-w-0 self-center sm:self-auto"><span className="text-[16px] font-bold text-gold-ink">{label}</span>
-              <h2 className="mt-1 font-serif font-bold text-navy-deep text-[26px] lg:text-[34px] leading-[1.3]">{next.item.title || '제목 없음'}</h2>
-              <p className="mt-1.5 text-[17px] font-medium text-sub">{[longDate(next.date), hymnNo(next.item)].filter(Boolean).join(' · ')}</p></div>
+              <h2 className="mt-1 font-serif font-bold text-navy-deep text-balance text-[24px] min-[380px]:text-[26px] lg:text-[34px] leading-[1.3]">{next.item.title || '제목 없음'}</h2>
+              <p className="mt-1.5 text-[17px] font-medium text-sub">{phone ? hymnNo(next.item) || longDate(next.date) : [longDate(next.date), hymnNo(next.item)].filter(Boolean).join(' · ')}</p></div>
             <div className="col-span-2 flex gap-2.5 sm:mt-5 max-sm:*:flex-1 max-sm:*:px-3">
               <button className="btn btn-1 min-h-[56px]" onClick={(sheet !== 'none' && play(next.item)) || (() => go('mp3-player'))}><Play fill="currentColor" strokeWidth={0} />{linked && sheet !== 'none' ? '악보 보며 연습' : '찬송가 연습'}</button>
               {uid && <button aria-pressed={mine} disabled={busy} onClick={toggle} className={`btn min-h-[56px] ${mine ? 'bg-gold-soft border border-gold text-gold-ink' : 'btn-2'}`}><Check />{mine ? '연습했어요' : '연습 체크'}</button>}</div>

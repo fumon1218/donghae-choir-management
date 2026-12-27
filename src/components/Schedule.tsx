@@ -19,9 +19,9 @@ export default function Schedule({ userRole }: { userRole: string | null }) {
     setBusy(true);
     try { await setDoc(doc(db, 'settings', 'schedules'), { list: next }); setEdit(null); } catch (e) { say(e, '일정 저장'); } finally { setBusy(false); }
   };
-  return <Page title="연습 스케줄" action={canEditNotice(userRole) && !loading && (edit
+  return <Page editing={!!edit} title="연습 스케줄" action={canEditNotice(userRole) && !loading && (edit
     ? <><button className="btn btn-2" onClick={() => setEdit(null)}>취소</button><button className="btn btn-1" disabled={busy} onClick={save}>저장하기</button></>
-    : <button className="btn btn-2" onClick={() => setEdit(list.map(x => ({ ...x })))}><Pencil />일정 수정</button>)}>
+    : <button className="btn btn-2" onClick={() => setEdit(list.map(x => ({ ...x })))}><Pencil /><span><span className="max-lg:hidden">일정 수정</span><span className="lg:hidden">수정</span></span></button>)}>
     {loading ? <div className="card"><Loading /></div> : edit ? <div className="space-y-4">
       {edit.map((x, i) => <div key={i} className="card pad grid sm:grid-cols-2 gap-4">
         <label><span className="label">요일</span><select className="field" value={x.day} onChange={e => put(i, 'day', e.target.value)}><option value="">고르기</option>{!DAY.includes(x.day) && x.day && <option>{x.day}</option>}{DAY.map(d => <option key={d}>{d}</option>)}</select></label>

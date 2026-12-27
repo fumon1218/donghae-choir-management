@@ -32,9 +32,9 @@ export default function OpeningHymns({ userRole }: { userRole: string | null }) 
     try { await saveMonth('opening_hymns', ym, edit!); setEdit(null); } catch (e) { say(e, '시작찬송 저장'); } finally { setBusy(false); }
   };
   const cur = pick && edit?.find(o => o.id === pick.id);
-  return <Page bar={<MonthBar ym={ym} set={setYm} disabled={!!edit} />} title="시작찬송" action={canEditHymns(userRole) && !loading && (edit
+  return <Page editing={!!edit} bar={<MonthBar ym={ym} set={setYm} disabled={!!edit} />} title="시작찬송" action={canEditHymns(userRole) && !loading && (edit
     ? <><button className="btn btn-2" onClick={() => setEdit(null)}>취소</button><button className="btn btn-1" disabled={busy} onClick={save}>저장하기</button></>
-    : <button className="btn btn-2" onClick={() => setEdit(list.map(o => ({ ...o })))}><Pencil />시작찬송 수정</button>)}>
+    : <button className="btn btn-2" onClick={() => setEdit(list.map(o => ({ ...o })))}><Pencil /><span><span className="max-lg:hidden">시작찬송 수정</span><span className="lg:hidden">수정</span></span></button>)}>
     <div className={edit ? '' : 'lg:hidden'}><Seg<Kind> label="요일" items={KIND} value={kind} set={setKind} /></div>
     {loading ? <div className="card"><Loading /></div> : edit ? <div className="space-y-4">
       {edit.filter(o => o.type === kind).map(o => <div key={o.id} className="card pad space-y-4">

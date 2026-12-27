@@ -25,9 +25,9 @@ export default function Hymns({ userRole, practice }: { userRole: string | null;
     setBusy(true);
     try { await saveMonth('hymns_data', ym, edit!.map(h => (h.book && h.num ? h : { ...h, book: undefined, num: undefined }))); setEdit(null); } catch (e) { say(e, '찬송가 저장'); } finally { setBusy(false); }
   };
-  return <Page bar={<MonthBar ym={ym} set={setYm} disabled={!!edit} />} title="월별 찬송가" action={can && !loading && (edit
+  return <Page editing={!!edit} bar={<MonthBar ym={ym} set={setYm} disabled={!!edit} />} title="월별 찬송가" action={can && !loading && (edit
     ? <><button className="btn btn-2" onClick={() => setEdit(null)}>취소</button><button className="btn btn-1" disabled={busy || up !== null} onClick={save}>저장하기</button></>
-    : <button className="btn btn-2" onClick={() => start()}><Pencil />찬송가 수정</button>)}>
+    : <button className="btn btn-2" onClick={() => start()}><Pencil /><span><span className="max-lg:hidden">찬송가 수정</span><span className="lg:hidden">수정</span></span></button>)}>
     {loading ? <div className="card"><Loading /></div> : edit ? <div className="space-y-4">
       {edit.map((h, i) => <div key={i} className="card pad space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-4"><label><span className="label">날짜</span><input type="date" className="field px-3" value={h.date} onChange={e => put(i, { date: e.target.value })} /></label>

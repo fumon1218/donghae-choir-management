@@ -10,10 +10,16 @@ import { Empty, HymnRow, Loading, Modal, MonthBar, Page, say } from './ui';
 import HymnPicker, { BOOK_LABEL } from './HymnPicker';
 import { hymnNo } from './Dashboard';
 import { OpeningLists, type Opening } from './OpeningHymns';
+import { OrchButtons, OrchMiniBar, useOrchIndex } from './Orchestra';
+import OrchUpload from './OrchUpload';
+import { isConductor } from '../lib/people';
+import { player } from '../lib/orchestra';
+import { FolderUp } from 'lucide-react';
 
 export default function Hymns({ userRole, practice }: { userRole: string | null; practice: (book: string, n: number) => void }) {
   const { data, loading } = useSettings<{ list?: Hymn[] }>('hymns_data'), opening = useSettings<{ list?: Opening[] }>('opening_hymns');
   const [ym, setYm] = useState<YM>(() => thisMonth()), [edit, setEdit] = useState<Hymn[] | null>(null), [busy, setBusy] = useState(false);
+  const orch = useOrchIndex(), [orchUp, setOrchUp] = useState(false);
   const [up, setUp] = useState<number | null>(null), [pick, setPick] = useState<number | null>(null), [score, setScore] = useState<Hymn | null>(null);
   const all = data?.list ?? [], list = inMonth(all, ym), next = nextOne(all), today = ymd(new Date()), can = canEditHymns(userRole);
   const put = (i: number, v: Partial<Hymn>) => setEdit(l => l && l.map((h, n) => (n === i ? { ...h, ...v } : h)));
@@ -27,7 +33,7 @@ export default function Hymns({ userRole, practice }: { userRole: string | null;
   };
   return <Page editing={!!edit} bar={<MonthBar ym={ym} set={setYm} disabled={!!edit} />} title="월별 찬송가" action={can && !loading && (edit
     ? <><button className="btn btn-2" onClick={() => setEdit(null)}>취소</button><button className="btn btn-1" disabled={busy || up !== null} onClick={save}>저장하기</button></>
-    : <button className="btn btn-2" onClick={() => start()}><Pencil /><span><span className="max-lg:hidden">찬송가 수정</span><span className="lg:hidden">수정</span></span></button>)}>
+    : <>{isConductor(userRole) && <button className="btn btn-2" onClick={() => setOrchUp(true)}><FolderUp /><span><span className="max-lg:hidden">관현악 올리기</span><span className="lg:hidden">관현악</span></span></button>}<button className="btn btn-2" onClick={() => start()}><Pencil /><span><span className="max-lg:hidden">찬송가 수정</span><span className="lg:hidden">수정</span></span></button></>)}>
     {loading ? <div className="card"><Loading /></div> : edit ? <div className="space-y-4">
       {edit.map((h, i) => <div key={i} className="card pad space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-4"><label><span className="label">날짜</span><input type="date" className="field px-3" value={h.date} onChange={e => put(i, { date: e.target.value })} /></label>
@@ -39,10 +45,12 @@ export default function Hymns({ userRole, practice }: { userRole: string | null;
       <button className="btn btn-2 w-full min-h-[56px] border-dashed" onClick={() => setEdit(l => [...l!, blank(l!)])}><Plus />곡 추가</button>
     </div> : <>
       <section className="card overflow-hidden">{list.length ? <div className="rows">{list.map((h, i) => <HymnRow key={i} date={h.date} title={h.title} now={h === next?.item && next.days <= 6} past={!!h.date && h.date < today}
-        sub={[hymnNo(h), h.composer && h.composer !== '미상' && h.composer].filter(Boolean).join(' · ')} play={h.book && h.num ? () => practice(h.book!, h.num!) : undefined}
-        extra={h.scoreUrl && <button className="btn btn-t -ml-2 min-h-[44px]" onClick={() => setScore(h)}>악보 사진 보기</button>} />)}</div>
+        sub={[hymnNo(h), h.composer && h.composer !== '미상' && h.composer].filter(Boolean).join(' · ')} play={h.book && h.num ? () => { player.stop(); practice(h.book!, h.num!); } : undefined}
+        extra={<>{h.scoreUrl && <button className="btn btn-t -ml-2 min-h-[44px]" onClick={() => setScore(h)}>악보 사진 보기</button>}<OrchButtons idx={orch} book={h.book} n={h.num} title={h.title} /></>} />)}</div>
         : <Empty text="이번 달에 등록된 찬송가가 없습니다." action={can && <button className="btn btn-1" onClick={() => start(true)}><Plus />첫 곡 넣기</button>} />}</section>
-      <OpeningLists list={inMonth(opening.data?.list ?? [], ym)} /></>}
+      <OpeningLists list={inMonth(opening.data?.list ?? [], ym)} orch={orch} /></>}
+    <OrchMiniBar />
+    {orchUp && <OrchUpload onClose={() => setOrchUp(false)} />}
     {score && <Modal wide title={score.title || '악보'} close={() => setScore(null)}><a href={score.scoreUrl} target="_blank" rel="noopener noreferrer"><img src={score.scoreUrl} alt={`${score.title} 악보`} className="w-full rounded-lg" /></a><p className="small mt-2">사진을 누르면 크게 볼 수 있어요.</p></Modal>}
     {pick !== null && edit?.[pick] && <HymnPicker initialBook={edit[pick].book} onClose={() => setPick(null)} onPick={(book, h) => { put(pick, { book, num: h.n, title: h.title }); setPick(null); }} />}
   </Page>;

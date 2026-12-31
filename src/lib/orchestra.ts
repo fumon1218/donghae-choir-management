@@ -6,7 +6,7 @@ import { Bytes, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 export interface OrchFile { key: string; label: string; chunks: number; size: number; mime: string }
-export interface OrchSong { id: string; book: string; n: number; audio?: OrchFile; pdfs: OrchFile[]; at: number }
+export interface OrchSong { id: string; book: string; n: number; /** 장 번호가 없는 찬양곡의 이름 */ name?: string; audio?: OrchFile; pdfs: OrchFile[]; at: number }
 
 export const PART_LABEL: Record<string, string> = {
   '00_총보': '실음 총보', '01_피아노': '피아노', '02_바이올린1': '바이올린 1', '03_바이올린2': '바이올린 2', '04_첼로': '첼로',
@@ -17,6 +17,8 @@ export const PART_GROUPS: [string, string[]][] = [
   ['목관', ['05_플루트', '06_클라리넷1', '07_클라리넷2']], ['타악', ['09_큰북']],
 ];
 export const orchId = (book: string, n: number) => `${book}_${n}`;
+/** 장 번호가 없는 찬양곡은 제목(띄어쓰기·문장부호 뺀 것)으로 찾는다. 예: 「내 삶의 주인」 → song_내삶의주인 */
+export const orchTitleId = (title: string) => `song_${title.normalize('NFC').replace(/[^0-9A-Za-z가-힣]/g, '')}`;
 const CHUNK = 900 * 1024;
 
 let indexP: Promise<Map<string, OrchSong>> | null = null;
@@ -45,13 +47,13 @@ export function getOrchUrl(songId: string, f: OrchFile): Promise<string> {
 }
 
 // ---- 올리기 (대장·지휘자) ----
-export interface OrchPlanSong { id: string; book: string; n: number; files: { key: string; label: string; mime: string; file: File }[] }
-/** 월 폴더(예: 2027-01)를 통째로 고르면 곡별로 묶는다. 이름 규칙: 1_완성음원/214장_관현악.m4a, 2_악보/214장_관현악/00_총보.pdf (은혜찬송가는 '은혜136장') */
+export interface OrchPlanSong { id: string; book: string; n: number; name?: string; files: { key: string; label: string; mime: string; file: File }[] }
+/** 월 폴더(예: 2027-01)를 통째로 고르면 곡별로 묶는다. 이름 규칙: 1_완성음원/214장_관현악.m4a, 2_악보/214장_관현악/00_총보.pdf (은혜찬송가는 '은혜136장', 장 번호가 없는 찬양곡은 '내삶의주인_관현악') */
 export function planOrchUpload(files: File[]): OrchPlanSong[] {
   const map = new Map<string, OrchPlanSong>();
-  const add = (book: string, n: number, key: string, label: string, mime: string, file: File) => {
-    const id = orchId(book, n);
-    if (!map.has(id)) map.set(id, { id, book, n, files: [] });
+  const add = (book: string, n: number, key: string, label: string, mime: string, file: File, name?: string) => {
+    const id = name ? orchTitleId(name) : orchId(book, n);
+    if (!map.has(id)) map.set(id, { id, book, n, ...(name ? { name } : {}), files: [] });
     const s = map.get(id)!; s.files = s.files.filter(x => x.key !== key); s.files.push({ key, label, mime, file });
   };
   for (const f of files) {
@@ -60,9 +62,15 @@ export function planOrchUpload(files: File[]): OrchPlanSong[] {
     if (m) { add(m[1] ? 'grace' : 'hymn', Number(m[2]), 'audio', '음원', m[3] === 'mp3' ? 'audio/mpeg' : 'audio/mp4', f); continue; }
     m = path.match(/(은혜)?(\d+)장_관현악\/(\d\d_[^/]+)\.pdf$/);
     if (m && PART_LABEL[m[3]]) add(m[1] ? 'grace' : 'hymn', Number(m[2]), m[3], PART_LABEL[m[3]], 'application/pdf', f);
+    if (m) continue;
+    m = path.match(/([^/]*[가-힣A-Za-z][^/]*)_관현악\.(m4a|mp3)$/);
+    if (m) { add('song', 0, 'audio', '음원', m[2] === 'mp3' ? 'audio/mpeg' : 'audio/mp4', f, m[1]); continue; }
+    m = path.match(/([^/]*[가-힣A-Za-z][^/]*)_관현악\/(\d\d_[^/]+)\.pdf$/);
+    if (m && PART_LABEL[m[2]]) add('song', 0, m[2], PART_LABEL[m[2]], 'application/pdf', f, m[1]);
   }
   return [...map.values()].sort((a, b) => a.book.localeCompare(b.book) || a.n - b.n);
 }
+export const orchPlanLabel = (s: OrchPlanSong) => s.name ?? `${s.book === 'grace' ? '은혜' : ''}${s.n}장`;
 export async function runOrchUpload(plan: OrchPlanSong[], onProgress: (done: number, total: number) => void, signal?: { cancelled: boolean }) {
   const snap = await getDoc(doc(db, 'orch_meta', 'index'));
   const list = (snap.exists() && typeof snap.get('json') === 'string' ? JSON.parse(snap.get('json')) : []) as OrchSong[];
@@ -72,7 +80,7 @@ export async function runOrchUpload(plan: OrchPlanSong[], onProgress: (done: num
     if (signal?.cancelled) break;
     try {
       const old = idx.get(s.id);
-      const song: OrchSong = { id: s.id, book: s.book, n: s.n, audio: old?.audio, pdfs: [...(old?.pdfs ?? [])], at: Date.now() };
+      const song: OrchSong = { id: s.id, book: s.book, n: s.n, ...(s.name ? { name: s.name } : {}), audio: old?.audio, pdfs: [...(old?.pdfs ?? [])], at: Date.now() };
       for (const f of s.files) {
         const buf = new Uint8Array(await f.file.arrayBuffer()); const chunks = Math.max(1, Math.ceil(buf.length / CHUNK));
         for (let i = 0; i < chunks; i++) await setDoc(doc(db, 'orch_files', `${s.id}~${f.key}~${i}`), { b: Bytes.fromUint8Array(buf.subarray(i * CHUNK, (i + 1) * CHUNK)) });
@@ -81,7 +89,7 @@ export async function runOrchUpload(plan: OrchPlanSong[], onProgress: (done: num
       }
       idx.set(s.id, song);
       await setDoc(doc(db, 'orch_meta', 'index'), { json: JSON.stringify([...idx.values()]) });
-    } catch (e) { console.error(e); failed.push(`${s.book === 'grace' ? '은혜' : ''}${s.n}장`); }
+    } catch (e) { console.error(e); failed.push(orchPlanLabel(s)); }
     onProgress(++done, plan.length);
   }
   blobs.clear(); resetOrchIndex();

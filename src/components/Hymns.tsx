@@ -46,7 +46,7 @@ export default function Hymns({ userRole, practice }: { userRole: string | null;
     </div> : <>
       <section className="card overflow-hidden">{list.length ? <div className="rows">{list.map((h, i) => <HymnRow key={i} date={h.date} title={h.title} now={h === next?.item && next.days <= 6} past={!!h.date && h.date < today}
         sub={[hymnNo(h), h.composer && h.composer !== '미상' && h.composer].filter(Boolean).join(' · ')} play={h.book && h.num ? () => { player.stop(); practice(h.book!, h.num!); } : undefined}
-        extra={h.scoreUrl && <button className="btn btn-t -ml-2 min-h-[44px]" onClick={() => setScore(h)}>악보 사진 보기</button>} below={<OrchButtons idx={orch} book={h.book} n={h.num} title={h.title} />} />)}</div>
+        extra={h.scoreUrl && <button className="btn btn-t -ml-2 min-h-[44px]" onClick={() => setScore(h)}>악보 사진 보기</button>} below={<OrchButtons idx={orch} book={h.book} n={h.num} title={h.title} byTitle />} />)}</div>
         : <Empty text="이번 달에 등록된 찬송가가 없습니다." action={can && <button className="btn btn-1" onClick={() => start(true)}><Plus />첫 곡 넣기</button>} />}</section>
       <OpeningLists list={inMonth(opening.data?.list ?? [], ym)} orch={orch} /></>}
     <OrchMiniBar />

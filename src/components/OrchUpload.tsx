@@ -1,7 +1,7 @@
 // 대장·지휘자용: 관현악 월 폴더(예: 찬송가편곡/2027-01)를 통째로 골라 올린다.
 import { useRef, useState } from 'react';
 import { FolderUp } from 'lucide-react';
-import { planOrchUpload, runOrchUpload, type OrchPlanSong } from '../lib/orchestra';
+import { orchPlanLabel, planOrchUpload, runOrchUpload, type OrchPlanSong } from '../lib/orchestra';
 import { Modal } from './ui';
 
 export default function OrchUpload({ onClose }: { onClose: () => void }) {
@@ -21,12 +21,12 @@ export default function OrchUpload({ onClose }: { onClose: () => void }) {
   return <Modal title="관현악 자료 올리기" close={() => { if (busy) cancel.current.cancelled = true; else onClose(); }}
     foot={<><button className="btn btn-2" onClick={() => (busy ? (cancel.current.cancelled = true) : onClose())}>{busy ? '중단' : '닫기'}</button><button className="btn btn-1" disabled={busy || !plan?.length} onClick={go}>올리기</button></>}>
     <div className="space-y-3">
-      <p>맥의 <b>찬송가편곡</b> 폴더 안에서 달 폴더(예: <b>2027-01</b>)를 통째로 고르세요. 음원(1_완성음원)과 악보(2_악보)를 곡별로 묶어 올립니다. 같은 곡을 다시 올리면 새 파일로 바뀝니다.</p>
+      <p>맥의 <b>찬송가편곡</b> 폴더 안에서 달 폴더(예: <b>2027-01</b>)를 통째로 고르세요. 음원(1_완성음원)과 악보(2_악보)를 곡별로 묶어 올립니다. 장 번호가 없는 찬양곡은 제목이 같은 주일 찬송가에 붙습니다. 같은 곡을 다시 올리면 새 파일로 바뀝니다.</p>
       <input ref={input} type="file" multiple className="sr-only" {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} onChange={e => { pick(e.target.files); e.target.value = ''; }} />
       <button className="btn btn-2 w-full min-h-[56px] border-dashed" disabled={busy} onClick={() => input.current?.click()}><FolderUp />폴더 고르기</button>
       {msg && <p className="small" role="status">{msg}</p>}
       {busy && <div className="h-2 rounded bg-line overflow-hidden"><div className="h-full bg-navy" style={{ width: `${prog[1] ? (prog[0] / prog[1]) * 100 : 0}%` }} /></div>}
-      {plan && plan.length > 0 && !busy && <p className="small">{plan.map(s => `${s.book === 'grace' ? '은혜' : ''}${s.n}장`).join(' · ')}</p>}
+      {plan && plan.length > 0 && !busy && <p className="small">{plan.map(orchPlanLabel).join(' · ')}</p>}
     </div>
   </Modal>;
 }

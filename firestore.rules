@@ -124,6 +124,15 @@ service cloud.firestore {
       allow read: if isAdmin() || isApprovedMember();
       allow write: if isConductor();
     }
+    // 관현악 편곡 자료 (음원·총보·파트보 조각). 승인 회원만 읽고 대장·지휘자만 올린다
+    match /orch_meta/{id} {
+      allow read: if isAdmin() || isApprovedMember();
+      allow write: if isConductor();
+    }
+    match /orch_files/{id} {
+      allow read: if isAdmin() || isApprovedMember();
+      allow write: if isConductor();
+    }
 
     // ---------- 6. 이번 주 곡 연습 체크 ----------
     // 문서 ID = <주일 날짜>_<uid>. 본인 기록만 만들고 지울 수 있고, 읽기는 본인 것 또는 대장·지휘자

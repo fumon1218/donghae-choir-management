@@ -66,14 +66,14 @@ export function Avatar({ name, url, part, size = 48 }: { name: string; url?: str
     {url ? <img src={url} alt="" loading="lazy" className="w-full h-full object-cover" /> : (name || '?').charAt(0)}</span>;
 }
 /** 찬송 한 줄: 날짜 · 곡명 · 오른쪽 단추 */
-export function HymnRow({ date, title, sub, now, past, play, extra }: { date?: string; title: string; sub: ReactNode; now?: boolean; past?: boolean; play?: () => void; extra?: ReactNode }) {
+export function HymnRow({ date, title, sub, now, past, play, extra, below }: { date?: string; title: string; sub: ReactNode; now?: boolean; past?: boolean; play?: () => void; extra?: ReactNode; /** 줄 아래 카드 전체 너비를 쓰는 자리 */ below?: ReactNode }) {
   const d = parseDate(date);
-  return <div className={`flex items-center gap-3 min-h-[80px] px-3 lg:px-4 py-3 ${now ? 'bg-gold-soft shadow-[inset_3px_0_0_#C99A2E]' : ''}`}>
+  return <div className={now ? 'bg-gold-soft shadow-[inset_3px_0_0_#C99A2E]' : ''}><div className="flex items-center gap-3 min-h-[80px] px-3 lg:px-4 py-3">
     <div className={`w-[52px] shrink-0 text-center leading-tight ${past ? 'text-sub' : 'text-navy'}`}><b className="block text-[19px]">{d ? `${d.getDate()}일` : '-'}</b><span className="text-[15px] font-medium text-sub">{d ? DAYS[d.getDay()] + '요일' : ''}</span></div>
     <span className={`w-px self-stretch my-1 ${now ? 'bg-gold' : 'bg-line'}`} />
     <div className="flex-1 min-w-0"><div className="flex flex-wrap items-center gap-x-2"><b className={`text-[19px] lg:text-[18px] font-semibold leading-snug ${past ? 'text-sub' : 'text-ink'}`}>{title || '제목 없음'}</b></div><div className="small">{sub}{now && <b className="text-gold-ink">{sub ? ' · ' : ''}이번 주</b>}</div>{extra}</div>
     {play && <button className={`icon-btn ${now ? 'bg-navy text-white hover:bg-navy-deep' : 'bg-navy/[.06]'}`} aria-label={`${title} 연습하기`} onClick={play}><Play fill="currentColor" strokeWidth={0} /></button>}
-  </div>;
+  </div>{below}</div>;
 }
 export const say = (e: unknown, what: string) => {
   console.error(e);

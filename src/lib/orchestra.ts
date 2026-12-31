@@ -27,7 +27,10 @@ export function getOrchIndex(): Promise<Map<string, OrchSong>> {
   }).catch(e => { indexP = null; throw e; });
   return indexP;
 }
-export const resetOrchIndex = () => { indexP = null; };
+const watchers = new Set<() => void>();
+/** 자료를 새로 올리면 열려 있는 화면의 단추도 바로 바뀌게 알린다 */
+export const watchOrchIndex = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f); }; };
+export const resetOrchIndex = () => { indexP = null; watchers.forEach(f => f()); };
 
 const blobs = new Map<string, Promise<string>>();
 /** 파일 조각을 모아 브라우저 안 주소(blob:)로 돌려준다. 같은 파일은 한 번만 받는다. */
@@ -52,7 +55,7 @@ export function planOrchUpload(files: File[]): OrchPlanSong[] {
     const s = map.get(id)!; s.files = s.files.filter(x => x.key !== key); s.files.push({ key, label, mime, file });
   };
   for (const f of files) {
-    const path = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+    const path = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).normalize('NFC'); // 맥은 한글 이름을 자모로 나눠 주기도 한다
     let m = path.match(/(은혜)?(\d+)장_관현악\.(m4a|mp3)$/);
     if (m) { add(m[1] ? 'grace' : 'hymn', Number(m[2]), 'audio', '음원', m[3] === 'mp3' ? 'audio/mpeg' : 'audio/mp4', f); continue; }
     m = path.match(/(은혜)?(\d+)장_관현악\/(\d\d_[^/]+)\.pdf$/);
@@ -81,7 +84,7 @@ export async function runOrchUpload(plan: OrchPlanSong[], onProgress: (done: num
     } catch (e) { console.error(e); failed.push(`${s.book === 'grace' ? '은혜' : ''}${s.n}장`); }
     onProgress(++done, plan.length);
   }
-  resetOrchIndex(); blobs.clear();
+  blobs.clear(); resetOrchIndex();
   return { done, failed };
 }
 
@@ -94,30 +97,37 @@ let audio: HTMLAudioElement | null = null;
 const el = () => {
   if (!audio) {
     audio = new Audio(); audio.preload = 'auto';
-    audio.addEventListener('timeupdate', () => set({ t: audio!.currentTime }));
-    audio.addEventListener('loadedmetadata', () => set({ dur: audio!.duration || 0 }));
-    audio.addEventListener('play', () => set({ playing: true }));
-    audio.addEventListener('pause', () => set({ playing: false }));
-    audio.addEventListener('ended', () => set({ playing: false, t: 0 }));
+    audio.addEventListener('timeupdate', () => { if (!state.loading) set({ t: audio!.currentTime }); });
+    audio.addEventListener('loadedmetadata', () => { if (!state.loading) set({ dur: audio!.duration || 0 }); });
+    audio.addEventListener('play', () => { if (!state.loading) set({ playing: true }); });
+    audio.addEventListener('pause', () => { if (!state.loading) set({ playing: false }); });
+    audio.addEventListener('ended', () => { if (!state.loading) set({ playing: false, t: 0 }); });
   }
   return audio;
 };
+// 아이폰은 누른 순간에 소리를 내지 않으면 재생을 막는다. 받는 동안 아주 짧은 무음을 먼저 틀어 둔다
+const SILENT = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==';
 export const player = {
   subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
   get: () => state,
   async toggle(song: OrchSong, title: string) {
     const a = el();
-    if (state.songId === song.id) { if (a.paused) await a.play().catch(() => {}); else a.pause(); return; }
+    if (state.songId === song.id && !state.error) { if (state.loading) return; if (a.paused) await a.play().catch(() => {}); else a.pause(); return; }
     if (!song.audio) return;
-    a.pause(); window.dispatchEvent(new Event('orch-play'));
-    set({ songId: song.id, title, loading: true, error: '', t: 0, dur: 0, open: true });
-    try { a.src = await getOrchUrl(song.id, song.audio); await a.play(); set({ loading: false }); }
-    catch (e) { set({ loading: false, error: e instanceof Error ? e.message : '재생하지 못했어요.' }); }
+    a.pause();
+    set({ songId: song.id, title, loading: true, playing: false, error: '', t: 0, dur: 0, open: true });
+    a.src = SILENT; void a.play().catch(() => {});
+    try {
+      const url = await getOrchUrl(song.id, song.audio);
+      if (state.songId !== song.id) return; // 받는 사이 다른 곡을 눌렀다
+      set({ loading: false }); a.src = url;
+      await a.play().catch(e => { if ((e as Error).name !== 'NotAllowedError' && (e as Error).name !== 'AbortError') throw e; });
+    } catch (e) { if (state.songId === song.id) set({ loading: false, playing: false, error: e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '재생하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' }); }
   },
   seek(t: number) { const a = el(); a.currentTime = Math.max(0, Math.min(t, state.dur || t)); },
   restart() { const a = el(); a.currentTime = 0; void a.play().catch(() => {}); },
   fold(v: boolean) { set({ open: v }); },
-  stop() { el().pause(); set({ songId: null, title: '', playing: false, open: false, t: 0 }); },
+  stop() { audio?.pause(); set({ songId: null, title: '', playing: false, loading: false, error: '', open: false, t: 0 }); },
 };
 const MY = 'orch_my_part';
 export const myPart = () => { try { return localStorage.getItem(MY) || ''; } catch { return ''; } };

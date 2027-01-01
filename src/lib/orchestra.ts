@@ -9,7 +9,7 @@ export interface OrchFile { key: string; label: string; chunks: number; size: nu
 export interface OrchSong { id: string; book: string; n: number; /** 장 번호가 없는 찬양곡의 이름 */ name?: string; audio?: OrchFile; pdfs: OrchFile[]; at: number }
 
 export const PART_LABEL: Record<string, string> = {
-  '00_총보': '실음 총보', '01_피아노': '피아노', '02_바이올린1': '바이올린 1', '03_바이올린2': '바이올린 2', '04_첼로': '첼로',
+  '00_총보': '총보', '01_피아노': '피아노', '02_바이올린1': '바이올린 1', '03_바이올린2': '바이올린 2', '04_첼로': '첼로',
   '05_플루트': '플루트', '06_클라리넷1': 'B♭ 클라리넷 1', '07_클라리넷2': 'B♭ 클라리넷 2', '08_신디사이저': '신디사이저', '09_큰북': '큰북',
 };
 export const PART_GROUPS: [string, string[]][] = [
